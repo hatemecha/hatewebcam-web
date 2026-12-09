@@ -1,0 +1,387 @@
+/* Visual FX inspector + timeline accents (Graphite Bench) */
+
+#inspectorAdjustmentsHost.is-visual-fx #effectsControlsSlot,
+#inspectorAdjustmentsHost.is-visual-fx #adjustClipStatus {
+  display: none !important;
+}
+
+.visual-fx-inspector:not(.hidden) + .visual-fx-status {
+  display: none;
+}
+
+.vfx-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 4px;
+}
+
+.vfx-inspector-head {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.vfx-inspector-title {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-primary);
+}
+
+.vfx-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 26px;
+}
+
+.vfx-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--gray-light);
+}
+
+.vfx-status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vfx-status-dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gray-dim);
+}
+
+.vfx-status-pill--ready .vfx-status-dot {
+  background: var(--success, #69af81);
+}
+
+.vfx-status-pill--pending .vfx-status-dot {
+  background: var(--warning, #c59b59);
+}
+
+.vfx-status-pill--warning .vfx-status-dot {
+  background: var(--warning, #c59b59);
+}
+
+.vfx-status-pill--error .vfx-status-dot {
+  background: var(--danger, #cf635e);
+}
+
+.vfx-retry-btn {
+  flex-shrink: 0;
+}
+
+.vfx-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.vfx-preset-btn {
+  min-height: 28px;
+  padding: 5px 8px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--r-sm);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: 0;
+  cursor: pointer;
+  transition:
+    border-color 0.12s ease,
+    background 0.12s ease;
+}
+
+.vfx-preset-btn:hover {
+  border-color: color-mix(in srgb, var(--brand) 40%, var(--border-light));
+  background: color-mix(in srgb, var(--brand) 8%, var(--bg-card));
+}
+
+.vfx-preset-btn.is-active {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 16%, var(--bg-card));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 35%, transparent);
+}
+
+.vfx-preset-span-2 {
+  grid-column: 1 / -1;
+}
+
+.vfx-preset-hint {
+  margin: -4px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.vfx-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vfx-controls .control-field {
+  margin-bottom: 0;
+}
+
+.vfx-field {
+  margin-top: 6px;
+}
+
+.vfx-field--compact {
+  margin-top: 4px;
+}
+
+.vfx-field-label {
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.vfx-segmented {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.vfx-segment {
+  min-height: 26px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--r-sm);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.vfx-segment.is-active {
+  border-color: var(--brand);
+  color: var(--text);
+  background: color-mix(in srgb, var(--brand) 14%, var(--bg-card));
+}
+
+.vfx-variation-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vfx-variation-value {
+  min-width: 2.5ch;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.vfx-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.vfx-power-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.vfx-power-toggle input {
+  accent-color: var(--brand);
+}
+
+.vfx-advanced-toggle {
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--sans);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.vfx-advanced-panel {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.vfx-tuning-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 4px;
+}
+
+.vfx-tuning-select select {
+  width: 100%;
+}
+
+.vfx-advanced-note,
+.vfx-playhead-note {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.vfx-playhead-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--warning, #c59b59) 10%, var(--bg-card));
+}
+
+.btn-compact {
+  min-height: 26px;
+  padding: 4px 8px;
+  font-size: 10px;
+}
+
+.timeline-item[data-type='visual-fx'] {
+  background: color-mix(in srgb, var(--brand) 34%, var(--bg-card));
+  border-color: color-mix(in srgb, var(--brand) 55%, transparent);
+}
+
+.timeline-item[data-type='visual-fx'].is-selected {
+  outline-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 52%, var(--bg-card));
+}
+
+.visual-fx-lab {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 6;
+  max-width: 220px;
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  background: color-mix(in srgb, var(--bg-card) 92%, transparent);
+  color: var(--text);
+  padding: 8px;
+  font: 10px/1.35 var(--mono);
+  border: 1px solid var(--border-light);
+  border-radius: var(--r-sm);
+  pointer-events: auto;
+  backdrop-filter: blur(6px);
+}
+
+.visual-fx-lab-title {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.visual-fx-lab pre {
+  margin: 0 0 6px;
+  white-space: pre-wrap;
+}
+
+.visual-fx-lab-buffers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 6px;
+  width: 260px;
+}
+
+.visual-fx-lab-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.visual-fx-lab-slot span {
+  font-size: 8px;
+  letter-spacing: 1px;
+  color: var(--gray-dim);
+}
+
+.visual-fx-lab-slot canvas {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--surface-0, #101112);
+  border: 1px solid var(--border-light);
+  image-rendering: pixelated;
+}
+
+.visual-fx-lab-overlay {
+  position: absolute;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0.72;
+}
+
+.visual-fx-lab-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.visual-fx-lab-actions .btn.is-active {
+  border-color: var(--brand);
+}
+
+@media (max-width: 720px) {
+  .vfx-segmented {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Visual FX uses the editor's surfaces and spacing, including on narrow screens. */
+.vfx-inspector {
+  padding: 12px;
+}
+.vfx-inspector .vfx-segmented {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.vfx-inspector .vfx-preset-btn,
+.vfx-inspector .vfx-segment {
+  min-height: 34px;
+}
+.vfx-inspector summary {
+  cursor: pointer;
+  padding: 10px 0;
+  color: var(--gray-light);
+}
+.vfx-variation-controls {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding-top: 8px;
+}
+.vfx-inspector :focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.vfx-preset-hint:empty {
+  display: none;
+}
