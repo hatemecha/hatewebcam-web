@@ -1,3 +1,7 @@
+import {
+  captureStatusChannel,
+  editorStatusChannel,
+} from '../presentation/status-channel.ts';
 import editorEntryUrl from 'virtual:editor-entry-url';
 import type { SourceMode } from '../lib/editor/editor-state.ts';
 import type { DetectorKind } from '../lib/webcam/types.ts';
@@ -8,7 +12,7 @@ import {
   type ImageSettings,
 } from '../domain/constants.ts';
 import { Detectors } from '../media/detectors.ts';
-import { readAppDom } from '../presentation/dom.ts';
+import { readEditorDom, readWebcamDom } from '../presentation/dom.ts';
 import { showStatus } from '../presentation/feedback.ts';
 import { initializeWebcam } from './init.ts';
 import { PreviewRenderer } from '../presentation/preview-renderer.ts';
@@ -22,13 +26,13 @@ import { WebcamPreferences } from './webcam-preferences.ts';
 import { WebcamProfiles } from './webcam-profiles.ts';
 
 export class WebcamApplication {
-  readonly dom = readAppDom();
+  readonly dom = readWebcamDom();
   readonly canvas = this.dom.canvas;
   readonly ctx = this.dom.ctx;
   readonly videoEl = this.dom.videoEl;
   readonly previewWrapper = this.dom.previewWrapper;
-  readonly captureStatus = this.dom.captureStatus;
-  readonly videoEditorStatus = this.dom.videoEditorStatus;
+  readonly captureStatus = captureStatusChannel;
+  readonly videoEditorStatus = editorStatusChannel;
 
   readonly settingsStore = new SettingsStore({
     onError: (error) => this.preferences.notifyStorageUnavailable(error),
@@ -79,10 +83,11 @@ export class WebcamApplication {
     this.editorLoad = import(/* @vite-ignore */ entry.href)
       .then(({ createVideoEditor }: typeof import('./editor-install.ts')) => {
         if (this.signal?.aborted) return null;
-        const editor = createVideoEditor(this, this.dom);
+        const editorDom = readEditorDom(this.dom);
+        const editor = createVideoEditor(this, editorDom);
         this.editor = editor;
         try {
-          editor.start(this.dom.visualFxInspectorHost);
+          editor.start(editorDom.visualFxInspectorHost);
           return editor;
         } catch (error) {
           editor.dispose();

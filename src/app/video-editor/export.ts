@@ -1,3 +1,4 @@
+import type { StatusChannel } from '../../presentation/status-channel.ts';
 import {
   buildEditorExportPreflight,
   diagnoseVideoExportSupport,
@@ -15,7 +16,10 @@ import {
   formatVideoFps,
   normalizeVideoFps,
 } from '../../domain/media-format.ts';
-import { DEFAULT_CAMERA_FPS, type ImageSettings } from '../../domain/constants.ts';
+import {
+  DEFAULT_CAMERA_FPS,
+  type ImageSettings,
+} from '../../domain/constants.ts';
 import { clamp } from '../../domain/webcam-settings.ts';
 import { downloadBlob, showStatus } from '../../presentation/feedback.ts';
 import type { PreviewRenderer } from '../../presentation/preview-renderer.ts';
@@ -48,7 +52,7 @@ interface ProgressMeta {
 
 export interface ExportHost {
   videoEl: HTMLVideoElement;
-  videoEditorStatus: HTMLElement | null;
+  videoEditorStatus: StatusChannel | null;
   sourceMode: SourceMode;
   isRunning: boolean;
   imageSettings: ImageSettings;

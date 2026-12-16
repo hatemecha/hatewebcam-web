@@ -1,4 +1,4 @@
-import type { readAppDom } from '../presentation/dom.ts';
+import type { EditorDom } from '../presentation/dom.ts';
 import {
   VideoEditorSession,
   type VideoEditorHost,
@@ -6,7 +6,7 @@ import {
 
 export function createVideoEditor(
   host: VideoEditorHost,
-  dom: ReturnType<typeof readAppDom>,
+  dom: EditorDom,
 ): VideoEditorSession {
   return new VideoEditorSession(host, dom);
 }

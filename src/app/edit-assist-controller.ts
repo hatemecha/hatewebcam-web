@@ -5,7 +5,10 @@ import {
 } from '../media/audio-tempo-analyzer.ts';
 import type { EditAssistView } from '../lib/editor/edit-assist-panel.ts';
 import type { MessageKey } from '../lib/i18n/catalog.ts';
-export type { TempoAnalysis, TempoBeat } from '../media/audio-tempo-analyzer.ts';
+export type {
+  TempoAnalysis,
+  TempoBeat,
+} from '../media/audio-tempo-analyzer.ts';
 
 const DEFAULT_STEP = 4;
 

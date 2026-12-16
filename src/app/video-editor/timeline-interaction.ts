@@ -1,4 +1,6 @@
-import type { readAppDom } from '../../presentation/dom.ts';
+import { editorStatusChannel } from '../../presentation/status-channel.ts';
+import { targetElement } from '../../presentation/dom.ts';
+import type { EditorDom } from '../../presentation/dom.ts';
 import { showStatus } from '../../presentation/feedback.ts';
 import { clamp } from '../../domain/webcam-settings.ts';
 import type { TimelineItem } from '../../domain/editor/video-timeline.ts';
@@ -29,16 +31,12 @@ type InteractionWorkspace = Pick<
   | 'cancelInteraction'
 >;
 
-function targetElement(event: Event): Element | null {
-  return event.target instanceof Element ? event.target : null;
-}
-
 export class TimelineInteraction {
   private dragListeners: AbortController | null = null;
 
   constructor(
     private readonly editor: VideoEditorSession,
-    private readonly dom: ReturnType<typeof readAppDom>,
+    private readonly dom: EditorDom,
     private readonly workspace: InteractionWorkspace,
   ) {}
 
@@ -294,7 +292,7 @@ export class TimelineInteraction {
         }
       } catch (err) {
         showStatus(
-          this.dom.videoEditorStatus,
+          editorStatusChannel,
           err instanceof Error ? err.message : String(err),
           'error',
         );

@@ -1,3 +1,4 @@
+import type { StatusChannel } from '../presentation/status-channel.ts';
 import type { WebcamPreferences } from '../app/webcam-preferences.ts';
 import { BlinkDetection } from './effects/blink-detection.ts';
 import { BlobTracking } from './effects/blob-tracking.ts';
@@ -20,7 +21,7 @@ type MeshDetector = 'face' | 'blink';
 interface DetectorHost {
   sourceMode: 'camera' | 'video';
   settingsStore: SettingsStore;
-  captureStatus: HTMLElement | null;
+  captureStatus: StatusChannel | null;
   capture: { recording: boolean };
   camera: { applyDetectorPerformanceProfile(): void };
   quickDetectorSettings: typeof DEFAULT_QUICK_DETECTOR_SETTINGS;

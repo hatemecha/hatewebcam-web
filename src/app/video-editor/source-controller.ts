@@ -1,3 +1,4 @@
+import type { StatusChannel } from '../../presentation/status-channel.ts';
 import type { WebcamPreferences } from '../webcam-preferences.ts';
 import {
   updateEditorUiState,
@@ -41,7 +42,7 @@ export interface SourceHost {
   sourceMode: SourceMode;
   isRunning: boolean;
   videoEl: HTMLVideoElement;
-  videoEditorStatus: HTMLElement | null;
+  videoEditorStatus: StatusChannel | null;
   imageSettings: ImageSettings;
   camera: WebcamCamera;
   capture: WebcamCapture;

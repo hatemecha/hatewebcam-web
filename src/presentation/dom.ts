@@ -1,3 +1,7 @@
+export function targetElement(event: Event): Element | null {
+  return event.target instanceof Element ? event.target : null;
+}
+
 function element<T extends HTMLElement = HTMLElement>(selector: string) {
   return document.querySelector<T>(selector);
 }
@@ -8,25 +12,60 @@ function required<T extends HTMLElement = HTMLElement>(selector: string): T {
   return reference;
 }
 
-export function readAppDom() {
+export interface WebcamDom {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  videoEl: HTMLVideoElement;
+  previewWrapper: HTMLElement | null;
+}
+
+export function readWebcamDom(): WebcamDom {
   required('#btnToggleCamera');
   required('#cameraSelect');
   const canvas = required<HTMLCanvasElement>('#previewCanvas');
   const ctx =
     canvas.getContext('2d', { alpha: false }) || canvas.getContext('2d');
   if (!ctx) throw new Error('HateWebcam: no se pudo iniciar el contexto 2D.');
-  const videoTimelineEl = element('#videoTimeline');
-
   return {
     canvas,
     ctx,
     videoEl: required<HTMLVideoElement>('#videoElement'),
+    previewWrapper: element('#previewWrapper'),
+  };
+}
+
+export interface EditorDom extends WebcamDom {
+  videoTimelineEl: HTMLElement | null;
+  timelineTrackArea: HTMLElement | null;
+  timelineTrim: HTMLElement;
+  timelineTrimStartHandle: HTMLButtonElement;
+  timelineTrimEndHandle: HTMLButtonElement;
+  timelinePlayhead: HTMLElement;
+  timelineSelection: HTMLElement | null;
+  timelineItems: HTMLElement | null;
+  timelineEffectPalette: HTMLElement | null;
+  timelineViewport: HTMLElement | null;
+  timelineScroll: HTMLElement | null;
+  timelineTimeRuler: HTMLElement | null;
+  timelineVideoClip: HTMLElement | null;
+  timelineTrimOutsideStart: HTMLElement | null;
+  timelineTrimOutsideEnd: HTMLElement | null;
+  timelinePlayheadHandle: HTMLButtonElement | null;
+  timelineCutGuide: HTMLElement | null;
+  videoInspector: HTMLElement | null;
+  inspectorSplitter: HTMLElement | null;
+  timelineSplitter: HTMLElement | null;
+  visualFxInspectorHost: HTMLElement | null;
+}
+
+export function readEditorDom(preview: WebcamDom): EditorDom {
+  const videoTimelineEl = element('#videoTimeline');
+  return {
+    ...preview,
+    videoTimelineEl,
     timelineTrackArea:
       videoTimelineEl?.querySelector<HTMLElement>('.timeline-track-area') ??
       null,
-    previewWrapper: element('#previewWrapper'),
-    videoEditorStatus: element('#videoEditorStatus'),
-    videoTimelineEl,
     timelineTrim: required('#timelineTrim'),
     timelineTrimStartHandle: required<HTMLButtonElement>(
       '#timelineTrimStartHandle',
@@ -36,7 +75,6 @@ export function readAppDom() {
     ),
     timelinePlayhead: required('#timelinePlayhead'),
     timelineSelection: element('#timelineSelection'),
-    timelineMarkers: element('#timelineMarkers'),
     timelineItems: element('#timelineItems'),
     timelineEffectPalette: element('#timelineEffectPalette'),
     timelineViewport: element('#timelineViewport'),
@@ -52,9 +90,6 @@ export function readAppDom() {
     videoInspector: element('#videoInspector'),
     inspectorSplitter: element('#inspectorSplitter'),
     timelineSplitter: element('#timelineSplitter'),
-    inspectorAdjustmentsHost: element('#inspectorAdjustmentsHost'),
     visualFxInspectorHost: element('#visualFxInspectorHost'),
-    captureStatus: element('#captureStatus'),
-    controlPanel: element('#controlPanel'),
   };
 }

@@ -1,4 +1,5 @@
 import { translateCurrent } from '../lib/i18n/translate.ts';
+import type { StatusChannel } from './status-channel.ts';
 
 export type StatusType = 'info' | 'success' | 'warning' | 'error';
 
@@ -14,19 +15,13 @@ export function downloadBlob(blob: Blob, filename: string) {
 }
 
 export function showStatus(
-  element: HTMLElement | null | undefined,
+  channel: StatusChannel | null | undefined,
   message: string,
   type: StatusType,
 ) {
-  if (!element) return;
-  element.textContent = translateCurrent(message);
-  element.classList.remove('hidden', 'success', 'warning', 'info', 'error');
-  element.classList.add('status-msg', type);
+  channel?.set({ text: translateCurrent(message), type });
 }
 
-export function hideStatus(element: HTMLElement | null | undefined) {
-  if (!element) return;
-  element.textContent = '';
-  element.classList.add('hidden');
-  element.classList.remove('success', 'warning', 'info', 'error');
+export function hideStatus(channel: StatusChannel | null | undefined) {
+  channel?.set(null);
 }

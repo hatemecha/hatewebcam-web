@@ -1,4 +1,7 @@
-import { DEFAULT_IMAGE_SETTINGS, type ImageSettings } from '../../domain/constants.ts';
+import {
+  DEFAULT_IMAGE_SETTINGS,
+  type ImageSettings,
+} from '../../domain/constants.ts';
 
 const automationModes = [
   'fixed',

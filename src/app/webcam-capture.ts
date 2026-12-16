@@ -1,3 +1,4 @@
+import type { StatusChannel } from '../presentation/status-channel.ts';
 import { translateCurrent } from '../lib/i18n/translate.ts';
 import {
   patchCaptureChromeState,
@@ -18,7 +19,11 @@ import {
 } from '../lib/capture/media-sessions.ts';
 import { DEFAULT_CAMERA_FPS, type ImageSettings } from '../domain/constants.ts';
 import { normalizeCaptureTimerSeconds } from '../domain/webcam-settings.ts';
-import { downloadBlob, hideStatus, showStatus } from '../presentation/feedback.ts';
+import {
+  downloadBlob,
+  hideStatus,
+  showStatus,
+} from '../presentation/feedback.ts';
 import type { VideoEditorSession } from './video-editor/session.ts';
 import type { Detectors } from '../media/detectors.ts';
 import type { PreviewRenderer } from '../presentation/preview-renderer.ts';
@@ -61,7 +66,7 @@ interface CaptureHost {
   sourceMode: 'camera' | 'video';
   isRunning: boolean;
   mobileFxOpen: boolean;
-  captureStatus: HTMLElement | null;
+  captureStatus: StatusChannel | null;
   detectors: Pick<Detectors, 'selection'>;
   imageSettings: ImageSettings;
   camera: Pick<WebcamCamera, 'getStreamSettings'>;

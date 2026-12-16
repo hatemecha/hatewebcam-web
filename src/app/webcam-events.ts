@@ -1,6 +1,6 @@
 import type { ColorPicker } from '../presentation/color-pick.ts';
 import type { Detectors } from '../media/detectors.ts';
-import type { readAppDom } from '../presentation/dom.ts';
+import type { WebcamDom } from '../presentation/dom.ts';
 import type { PreviewRenderer } from '../presentation/preview-renderer.ts';
 import type { VideoEditorSession } from './video-editor/session.ts';
 import type { WebcamCamera } from './webcam-camera.ts';
@@ -8,7 +8,7 @@ import type { WebcamCapture } from './webcam-capture.ts';
 import type { WebcamPreferences } from './webcam-preferences.ts';
 
 interface WebcamEventHost {
-  dom: ReturnType<typeof readAppDom>;
+  dom: WebcamDom;
   isPageVisible: boolean;
   isRunning: boolean;
   camera: WebcamCamera;

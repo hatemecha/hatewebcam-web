@@ -180,9 +180,12 @@ export class SubjectAnalyzer {
       let worker: Worker;
       try {
         // Keep new URL inline so Vite bundles the module Worker in production.
-        worker = new Worker(new URL('../../workers/subject-worker.ts', import.meta.url), {
-          type: 'module',
-        });
+        worker = new Worker(
+          new URL('../../workers/subject-worker.ts', import.meta.url),
+          {
+            type: 'module',
+          },
+        );
       } catch (error) {
         reject(error);
         return;

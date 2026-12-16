@@ -1,3 +1,4 @@
+import { editorStatusChannel } from './presentation/status-channel.ts';
 import { flushSync, mount, unmount } from 'svelte';
 import App from './App.svelte';
 import BootError from './lib/shell/BootError.svelte';
@@ -293,7 +294,7 @@ try {
     app.detectors.updateInfo(true);
     app.editor?.exporter.updateVideoEditorUI();
     app.editor?.workspace.refreshLocale();
-    hideStatus(app.dom.videoEditorStatus);
+    hideStatus(editorStatusChannel);
     app.preferences.publishWebcamPanel();
     app.capture.updateCaptureButtons();
     app.capture.publishCapturePreview();

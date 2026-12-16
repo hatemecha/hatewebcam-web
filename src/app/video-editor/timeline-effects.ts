@@ -4,7 +4,10 @@ import type {
   VideoTimeline,
 } from '../../domain/editor/video-timeline.ts';
 import type { DetectorKind } from '../../lib/webcam/types.ts';
-import { DEFAULT_IMAGE_SETTINGS, type ImageSettings } from '../../domain/constants.ts';
+import {
+  DEFAULT_IMAGE_SETTINGS,
+  type ImageSettings,
+} from '../../domain/constants.ts';
 import type { Detectors } from '../../media/detectors.ts';
 import {
   lookControls,

@@ -1,5 +1,8 @@
 import { DEFAULT_CAMERA_FPS } from '../../domain/constants.ts';
-import { COMMON_VIDEO_FPS, snapVideoSourceFps } from '../../domain/media-format.ts';
+import {
+  COMMON_VIDEO_FPS,
+  snapVideoSourceFps,
+} from '../../domain/media-format.ts';
 
 type CalculateFrameRate = (mediaTimes: number[]) => number | null;
 

@@ -6,7 +6,10 @@ import {
   applyVisualSystem,
   visualConfigTopologyKey,
 } from '../src/media/visual-fx/config.ts';
-import { VisualFxEffect, maskStaleBudgetSec } from '../src/media/visual-fx/effect.ts';
+import {
+  VisualFxEffect,
+  maskStaleBudgetSec,
+} from '../src/media/visual-fx/effect.ts';
 import { VisualFxSession } from '../src/app/video-editor/visual-fx-session.ts';
 import { normalizeEditorProject } from '../src/app/video-editor/projects.ts';
 import { VideoTimeline } from '../src/domain/editor/video-timeline.ts';

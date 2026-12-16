@@ -1,3 +1,4 @@
+import { captureStatusChannel } from '../presentation/status-channel.ts';
 import {
   clamp,
   configObject,
@@ -33,13 +34,10 @@ import {
   replaceWebcamPanelState,
   type ImagePresetName,
 } from '../lib/webcam/panel-state.ts';
-import type {
-  DetectorUpdate,
-  FaceVisualKind,
-} from '../lib/webcam/types.ts';
+import type { DetectorUpdate, FaceVisualKind } from '../lib/webcam/types.ts';
 import { setColorPickFeedback } from '../lib/webcam/color-pick-feedback.ts';
 import type { Detectors } from '../media/detectors.ts';
-import type { readAppDom } from '../presentation/dom.ts';
+import type { WebcamDom } from '../presentation/dom.ts';
 import type { PreviewRenderer } from '../presentation/preview-renderer.ts';
 import type { SettingsStore } from './settings-store.ts';
 import type { WebcamCamera } from './webcam-camera.ts';
@@ -139,7 +137,7 @@ function isImageNumberControl(value: string): value is ImageNumberControl {
 }
 
 interface PreferencesHost {
-  dom: ReturnType<typeof readAppDom>;
+  dom: WebcamDom;
   sourceMode: 'camera' | 'video';
   settingsStore: SettingsStore;
   imageSettings: ImageSettings;
@@ -289,7 +287,7 @@ export class WebcamPreferences {
     if (this.storageWarningShown) return;
     this.storageWarningShown = true;
     showStatus(
-      this.host.dom.captureStatus,
+      captureStatusChannel,
       'No se pudieron guardar los ajustes locales en este navegador.',
       'warning',
     );
@@ -816,11 +814,11 @@ export class WebcamPreferences {
     delete effectSettings.blink;
     this.saveConfig(cfg);
     showStatus(
-      this.host.dom.captureStatus,
+      captureStatusChannel,
       'Configuración de webcam restablecida',
       'success',
     );
-    setTimeout(() => hideStatus(this.host.dom.captureStatus), 2200);
+    setTimeout(() => hideStatus(captureStatusChannel), 2200);
   }
 
   applyImagePreset(name: string) {

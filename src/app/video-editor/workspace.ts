@@ -1,3 +1,12 @@
+import { effectMeta } from './effect-meta.ts';
+
+import { editorStatusChannel } from '../../presentation/status-channel.ts';
+import { handleVideoEditorKeydown } from './editor-keyboard.ts';
+
+import {
+  clearTimelineDropTargets,
+  removeTimelineDragGhost,
+} from './palette-drag.ts';
 import {
   updateEditorUiState,
   type EditorTool,
@@ -21,12 +30,11 @@ import {
   ADJUST_CONTEXT_HELP,
   ADJUST_CONTEXT_VIDEO_HELP,
   DEFAULT_TIMELINE_EFFECT_DURATION,
-  TIMELINE_EFFECT_META,
   TIMELINE_TRACK_COUNT,
   type ImageSettings,
 } from '../../domain/constants.ts';
 import type { Detectors } from '../../media/detectors.ts';
-import type { readAppDom } from '../../presentation/dom.ts';
+import type { EditorDom } from '../../presentation/dom.ts';
 import { ensureFaceMeshLoaded } from '../../media/face-mesh-loader.ts';
 import { hideStatus, showStatus } from '../../presentation/feedback.ts';
 import { formatDurationDetailed } from '../../domain/media-format.ts';
@@ -45,8 +53,8 @@ import {
 import type { VideoEditorSession } from './session.ts';
 import { TimelineInteraction } from './timeline-interaction.ts';
 
-type SplitterAxis = 'horizontal' | 'vertical';
-type TimelineBounds = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
+export type SplitterAxis = 'horizontal' | 'vertical';
+export type TimelineBounds = Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>;
 interface ClipPlacement {
   type: string;
   startTime: number;
@@ -72,16 +80,6 @@ export interface EditorWorkspaceHost {
   preferences: WebcamPreferences;
 }
 
-function targetElement(event: Event): Element | null {
-  return event.target instanceof Element ? event.target : null;
-}
-
-function effectMeta(type: string | undefined) {
-  return type && Object.hasOwn(TIMELINE_EFFECT_META, type)
-    ? TIMELINE_EFFECT_META[type as keyof typeof TIMELINE_EFFECT_META]
-    : undefined;
-}
-
 function visualEffectLabel(system: unknown): string {
   return typeof system === 'string' &&
     Object.hasOwn(VISUAL_SYSTEM_LABELS, system)
@@ -90,7 +88,7 @@ function visualEffectLabel(system: unknown): string {
 }
 
 export class EditorWorkspace {
-  private readonly lifetime = new AbortController();
+  readonly lifetime = new AbortController();
   readonly interaction: TimelineInteraction;
   selectedVideoEffectId = '';
   selectedVideoEffectIds = new Set<string>();
@@ -118,9 +116,9 @@ export class EditorWorkspace {
   adjustHelp = '';
 
   constructor(
-    private readonly editor: VideoEditorSession,
-    private readonly dom: ReturnType<typeof readAppDom>,
-    private readonly host: EditorWorkspaceHost,
+    readonly editor: VideoEditorSession,
+    readonly dom: EditorDom,
+    readonly host: EditorWorkspaceHost,
   ) {
     this.interaction = new TimelineInteraction(editor, dom, this);
   }
@@ -129,7 +127,7 @@ export class EditorWorkspace {
     this.lifetime.abort();
     this.cancelInteraction();
     this.clearTimelinePresentation();
-    this.removeTimelineDragGhost();
+    removeTimelineDragGhost(this);
   }
 
   resolveTimelineClipTimes({
@@ -280,7 +278,7 @@ export class EditorWorkspace {
     const { startTime, endTime } = placed;
     if (endTime <= startTime) {
       showStatus(
-        this.dom.videoEditorStatus,
+        editorStatusChannel,
         translateCurrent('No hay espacio libre en esa pista.'),
         'error',
       );
@@ -308,16 +306,16 @@ export class EditorWorkspace {
       this.selectVideoEffect(saved.id);
       void this.editor?.timelineEffects.sync(true);
       showStatus(
-        this.dom.videoEditorStatus,
+        editorStatusChannel,
         `${translateCurrent(meta.label)} ${translateCurrent('agregado.')}`,
         'success',
       );
-      setTimeout(() => hideStatus(this.dom.videoEditorStatus), 1200);
+      setTimeout(() => hideStatus(editorStatusChannel), 1200);
       this.setInspectorTab('adjust');
       return saved;
     } catch (err) {
       showStatus(
-        this.dom.videoEditorStatus,
+        editorStatusChannel,
         err instanceof Error ? err.message : String(err),
         'error',
       );
@@ -568,7 +566,7 @@ export class EditorWorkspace {
         this.updateVideoEffectInspector();
       }
       showStatus(
-        this.dom.videoEditorStatus,
+        editorStatusChannel,
         err instanceof Error ? err.message : String(err),
         'error',
       );
@@ -591,7 +589,7 @@ export class EditorWorkspace {
       this.editor.exporter.updateVideoEditorUI();
     } catch (error) {
       showStatus(
-        this.dom.videoEditorStatus,
+        editorStatusChannel,
         error instanceof Error ? error.message : String(error),
         'error',
       );
@@ -824,7 +822,7 @@ export class EditorWorkspace {
       return edge === 'start' ? updated.startTime : updated.endTime;
     } catch (error) {
       showStatus(
-        this.dom.videoEditorStatus,
+        editorStatusChannel,
         error instanceof Error ? error.message : String(error),
         'error',
       );
@@ -835,211 +833,6 @@ export class EditorWorkspace {
 
   roundTimelineTime(time: unknown) {
     return Math.round((Number(time) || 0) * 1000) / 1000;
-  }
-
-  getTimelineRowFromClientY(clientY: number) {
-    if (!this.dom.timelineTrackArea) return null;
-    const bounds = this.dom.timelineTrackArea.getBoundingClientRect();
-    if (clientY < bounds.top || clientY > bounds.bottom) return null;
-    const ratio = clamp((clientY - bounds.top) / bounds.height, 0, 0.999);
-    const row = Math.floor(ratio * this.getTimelineTrackCount());
-    if (row <= 0) return null;
-    return (
-      Object.entries(TIMELINE_EFFECT_META).find(
-        ([, meta]) => meta.row === row,
-      )?.[0] || null
-    );
-  }
-
-  clearTimelineDropTargets() {
-    this.dom.videoTimelineEl
-      ?.querySelectorAll('.timeline-track-effects.is-drop-target')
-      .forEach((track) => {
-        track.classList.remove('is-drop-target');
-      });
-  }
-
-  setTimelineDropTarget(type: string | null) {
-    this.clearTimelineDropTargets();
-    if (!type || !this.dom.videoTimelineEl) return;
-    const track = this.dom.videoTimelineEl.querySelector(
-      `.timeline-track-effects[data-track="${type}"]`,
-    );
-    track?.classList.add('is-drop-target');
-  }
-
-  updateTimelineDragGhost(
-    clientX: number,
-    clientY: number,
-    label: string,
-    type: string | null = null,
-  ) {
-    this.timelineDragGhost = this.editor.timelineView.ensureDragGhost(
-      document.body,
-    );
-    this.timelineDragGhost.textContent = label;
-    this.timelineDragGhost.dataset.type = type || '';
-    const rowType = this.getTimelineRowFromClientY(clientY);
-    if (type && rowType && this.dom.timelineTrackArea) {
-      const bounds = this.dom.timelineTrackArea.getBoundingClientRect();
-      const rawTime = this.getTimelineRawTime(clientX);
-      const { startTime, endTime } = this.resolveTimelineInsertionTimes({
-        type,
-        anchorTime: rawTime,
-        duration: DEFAULT_TIMELINE_EFFECT_DURATION,
-      });
-      const duration = Math.max(0.001, this.editor.timeline.duration);
-      const row = effectMeta(type)?.row || 1;
-      const rowSize = bounds.height / this.getTimelineTrackCount();
-      this.timelineDragGhost.classList.add('is-timeline-preview');
-      this.timelineDragGhost.style.left = `${bounds.left + (startTime / duration) * bounds.width}px`;
-      this.timelineDragGhost.style.top = `${bounds.top + row * rowSize}px`;
-      this.timelineDragGhost.style.width = `${Math.max(12, ((endTime - startTime) / duration) * bounds.width)}px`;
-      this.timelineDragGhost.style.height = `${rowSize}px`;
-      return;
-    }
-    this.timelineDragGhost.classList.remove('is-timeline-preview');
-    this.timelineDragGhost.style.left = `${clientX}px`;
-    this.timelineDragGhost.style.top = `${clientY}px`;
-    this.timelineDragGhost.style.width = '';
-    this.timelineDragGhost.style.height = '';
-  }
-
-  removeTimelineDragGhost() {
-    this.editor.timelineView.removeDragGhost();
-    this.timelineDragGhost = null;
-  }
-
-  finishPaletteDrag(event: PointerEvent) {
-    if (!this.paletteDragState) return;
-    const chip = this.paletteDragState.chip;
-    chip?.classList.remove('is-dragging');
-    if (chip?.hasPointerCapture?.(event.pointerId))
-      chip.releasePointerCapture(event.pointerId);
-    const type = this.paletteDragState.type;
-    const moved = this.paletteDragState.moved;
-    this.paletteDragState = null;
-    this.removeTimelineDragGhost();
-    this.clearTimelineDropTargets();
-    this.updateEffectTrackHighlight();
-    if (moved) {
-      this.suppressPaletteClick = true;
-      setTimeout(() => {
-        this.suppressPaletteClick = false;
-      }, 0);
-    }
-    if (!moved || !this.editor.source?.file) return;
-    if (!this.getTimelineRowFromClientY(event.clientY)) {
-      showStatus(
-        this.dom.videoEditorStatus,
-        'Soltá el efecto sobre la timeline.',
-        'warning',
-      );
-      setTimeout(() => hideStatus(this.dom.videoEditorStatus), 1800);
-      return;
-    }
-    void this.addTimelineEffectClip(type, this.getTimelineTime(event.clientX));
-  }
-
-  addPaletteClip(type: string): void {
-    if (
-      this.suppressPaletteClick ||
-      !this.editor.source.file ||
-      this.editor.exportSession.active
-    )
-      return;
-    void this.addTimelineEffectClip(
-      type,
-      this.dom.videoEl.currentTime || this.editor.timeline.trimStart,
-    );
-  }
-
-  bindTimelinePaletteDrag() {
-    const { signal } = this.lifetime;
-    if (!this.dom.timelineEffectPalette) return;
-    this.dom.timelineEffectPalette
-      .querySelectorAll<HTMLButtonElement>('.timeline-palette-chip')
-      .forEach((chip) => {
-        chip.addEventListener(
-          'pointerdown',
-          (event) => {
-            if (
-              !this.editor.source?.file ||
-              this.editor.exportSession?.active ||
-              event.button !== 0 ||
-              chip.disabled
-            )
-              return;
-            event.preventDefault();
-            const type = chip.dataset.effectType;
-            const meta = effectMeta(type);
-            if (!type || !meta) return;
-            this.paletteDragState = { type, chip, moved: false };
-            chip.classList.add('is-dragging');
-            chip.setPointerCapture(event.pointerId);
-            this.updateTimelineDragGhost(
-              event.clientX,
-              event.clientY,
-              meta.label,
-              type,
-            );
-            this.setTimelineDropTarget(type);
-          },
-          { signal },
-        );
-        chip.addEventListener(
-          'pointermove',
-          (event) => {
-            if (!this.paletteDragState || this.paletteDragState.chip !== chip)
-              return;
-            this.paletteDragState.moved = true;
-            this.updateTimelineDragGhost(
-              event.clientX,
-              event.clientY,
-              effectMeta(this.paletteDragState.type)?.label ??
-                this.paletteDragState.type,
-              this.paletteDragState.type,
-            );
-            const rowType = this.getTimelineRowFromClientY(event.clientY);
-            this.setTimelineDropTarget(
-              rowType ? this.paletteDragState.type : null,
-            );
-          },
-          { signal },
-        );
-        chip.addEventListener('pointerup', this.finishPaletteDrag.bind(this), {
-          signal,
-        });
-        chip.addEventListener(
-          'pointercancel',
-          this.finishPaletteDrag.bind(this),
-          { signal },
-        );
-        chip.addEventListener('dragstart', (event) => event.preventDefault(), {
-          signal,
-        });
-      });
-
-    this.dom.videoTimelineEl
-      ?.querySelectorAll<HTMLElement>('.timeline-track-effects')
-      .forEach((track) => {
-        track.addEventListener(
-          'dblclick',
-          (event) => {
-            if (
-              !this.editor.source?.file ||
-              targetElement(event)?.closest('.timeline-item')
-            )
-              return;
-            event.preventDefault();
-            void this.addTimelineEffectClip(
-              track.dataset.track,
-              this.dom.videoEl.currentTime || this.editor.timeline.trimStart,
-            );
-          },
-          { signal },
-        );
-      });
   }
 
   toggleVideoEffectSelection(id: string) {
@@ -1422,7 +1215,7 @@ export class EditorWorkspace {
     );
     this.renderVideoTimeline();
     showStatus(
-      this.dom.videoEditorStatus,
+      editorStatusChannel,
       translateCurrent(
         result.action === 'added'
           ? 'Marcador agregado.'
@@ -1430,7 +1223,7 @@ export class EditorWorkspace {
       ),
       'success',
     );
-    setTimeout(() => hideStatus(this.dom.videoEditorStatus), 900);
+    setTimeout(() => hideStatus(editorStatusChannel), 900);
     this.updateTimelineHint();
   }
 
@@ -1497,7 +1290,7 @@ export class EditorWorkspace {
       void this.editor?.timelineEffects.sync(true);
     } catch (err) {
       showStatus(
-        this.dom.videoEditorStatus,
+        editorStatusChannel,
         err instanceof Error ? err.message : String(err),
         'error',
       );
@@ -1519,7 +1312,7 @@ export class EditorWorkspace {
     ).sort((a, b) => a - b);
     if (!times.length) {
       showStatus(
-        this.dom.videoEditorStatus,
+        editorStatusChannel,
         'No hay marcadores para cortar.',
         'error',
       );
@@ -1533,7 +1326,7 @@ export class EditorWorkspace {
     );
     if (!hasCuts) {
       showStatus(
-        this.dom.videoEditorStatus,
+        editorStatusChannel,
         'Ningún efecto cruza esos marcadores.',
         'error',
       );
@@ -1566,119 +1359,23 @@ export class EditorWorkspace {
       this.updateAdjustmentsPanelState();
       this.updateEffectTrackHighlight();
       void this.editor?.timelineEffects.sync(true);
-      showStatus(
-        this.dom.videoEditorStatus,
-        `Cortes creados: ${cuts}.`,
-        'success',
-      );
-      setTimeout(() => hideStatus(this.dom.videoEditorStatus), 1200);
+      showStatus(editorStatusChannel, `Cortes creados: ${cuts}.`, 'success');
+      setTimeout(() => hideStatus(editorStatusChannel), 1200);
     } catch (err) {
       showStatus(
-        this.dom.videoEditorStatus,
+        editorStatusChannel,
         err instanceof Error ? err.message : String(err),
         'error',
       );
     }
   }
 
-  handleVideoEditorKeydown(event: KeyboardEvent) {
-    if (this.host.sourceMode !== 'video' || this.editor.exportSession?.active)
-      return;
-    const target = event.target;
-    const tag = target instanceof HTMLElement ? target.tagName : '';
-    if (
-      tag === 'INPUT' ||
-      tag === 'TEXTAREA' ||
-      tag === 'SELECT' ||
-      (target instanceof HTMLElement && target.isContentEditable)
-    )
-      return;
-
-    const primaryMod = event.ctrlKey || event.metaKey;
-    if (primaryMod && event.key.toLowerCase() === 'z') {
-      event.preventDefault();
-      if (event.shiftKey) this.redoTimelineEdit();
-      else this.undoTimelineEdit();
-      return;
-    }
-    if (primaryMod && event.key.toLowerCase() === 'a') {
-      event.preventDefault();
-      this.selectAllVideoEffects();
-      return;
-    }
-    if (primaryMod && event.key.toLowerCase() === 'c') {
-      event.preventDefault();
-      this.copySelectedVideoEffects(false);
-      return;
-    }
-    if (primaryMod && event.key.toLowerCase() === 'x') {
-      event.preventDefault();
-      this.copySelectedVideoEffects(true);
-      return;
-    }
-    if (primaryMod && event.key.toLowerCase() === 'v') {
-      event.preventDefault();
-      this.pasteVideoEffects(event.shiftKey);
-      return;
-    }
-    if (primaryMod && event.key.toLowerCase() === 'y') {
-      event.preventDefault();
-      this.redoTimelineEdit();
-      return;
-    }
-    if (event.key === ' ') {
-      event.preventDefault();
-      void this.editor.transport.toggle();
-      return;
-    }
-    if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      this.editor.transport.jump(event.shiftKey ? -5 : -0.04);
-      return;
-    }
-    if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      this.editor.transport.jump(event.shiftKey ? 5 : 0.04);
-      return;
-    }
-    if (event.key.toLowerCase() === 'i') {
-      event.preventDefault();
-      this.setTrimBoundary('start');
-      this.setEditorTool('trim');
-      return;
-    }
-    if (event.key.toLowerCase() === 'o') {
-      event.preventDefault();
-      this.setTrimBoundary('end');
-      this.setEditorTool('trim');
-      return;
-    }
-    if (event.key.toLowerCase() === 'm') {
-      event.preventDefault();
-      this.toggleTimelineMarkerAtPlayhead();
-      return;
-    }
-    if (event.key === 'Delete' || event.key === 'Backspace') {
-      if (this.selectedVideoEffectId) {
-        event.preventDefault();
-        this.deleteSelectedVideoEffect();
-      }
-      return;
-    }
-    if (event.key.toLowerCase() === 'v') {
-      this.setEditorTool('select');
-      return;
-    }
-    if (event.key.toLowerCase() === 't') {
-      this.setEditorTool('cut');
-    }
-  }
   cancelInteraction(): void {
     const gestureInProgress = this.interaction.cancel();
     this.paletteDragState?.chip.classList.remove('is-dragging');
     this.paletteDragState = null;
-    this.removeTimelineDragGhost();
-    this.clearTimelineDropTargets();
+    removeTimelineDragGhost(this);
+    clearTimelineDropTargets(this);
     this.dom.timelineSelection?.classList.remove('is-active');
     this.setTimelineDragging(null);
     if (gestureInProgress && this.editor.source.file) {
@@ -1733,126 +1430,20 @@ export class EditorWorkspace {
     this.updateTimelineHint();
   }
 
-  bindEditorSplitters() {
-    const { signal } = this.lifetime;
-    const root = document.documentElement;
-    const savedLayout = this.host.preferences.loadJsonStorage(
-      'hatewebcam-editor-layout',
-      {} as Record<string, unknown>,
+  // Editor-only listeners are attached when the lazy editor chunk loads.
+  addPaletteClip(type: string): void {
+    if (
+      this.suppressPaletteClick ||
+      !this.editor.source.file ||
+      this.editor.exportSession.active
+    )
+      return;
+    void this.addTimelineEffectClip(
+      type,
+      this.dom.videoEl.currentTime || this.editor.timeline.trimStart,
     );
-    const applySize = (axis: SplitterAxis, size: unknown) => {
-      const horizontal = axis === 'horizontal';
-      const min = horizontal ? 240 : 250;
-      const max = horizontal
-        ? Math.max(min, window.innerHeight - 260)
-        : Math.max(min, window.innerWidth - 420);
-      const value = Math.round(clamp(Number(size) || min, min, max));
-      root.style.setProperty(
-        horizontal ? '--editor-timeline-h' : '--editor-inspector-w',
-        `${value}px`,
-      );
-      return value;
-    };
-    const saveSize = (axis: SplitterAxis, value: number) => {
-      savedLayout[axis] = value;
-      this.host.preferences.saveJsonStorage(
-        'hatewebcam-editor-layout',
-        savedLayout,
-      );
-    };
-    const bind = (splitter: HTMLElement | null, axis: SplitterAxis) => {
-      if (!splitter) return;
-      if (savedLayout[axis]) applySize(axis, savedLayout[axis]);
-      splitter.addEventListener(
-        'pointerdown',
-        (event) => {
-          if (event.button !== 0) return;
-          event.preventDefault();
-          splitter.setPointerCapture(event.pointerId);
-          document.body.classList.add('is-resizing-editor');
-          document.body.dataset.resizeAxis = axis;
-        },
-        { signal },
-      );
-      splitter.addEventListener(
-        'pointermove',
-        (event) => {
-          if (!splitter.hasPointerCapture(event.pointerId)) return;
-          applySize(
-            axis,
-            axis === 'horizontal'
-              ? window.innerHeight - event.clientY
-              : window.innerWidth - event.clientX,
-          );
-        },
-        { signal },
-      );
-      splitter.addEventListener(
-        'pointerup',
-        (event) => {
-          if (!splitter.hasPointerCapture(event.pointerId)) return;
-          splitter.releasePointerCapture(event.pointerId);
-          document.body.classList.remove('is-resizing-editor');
-          delete document.body.dataset.resizeAxis;
-          const property =
-            axis === 'horizontal'
-              ? '--editor-timeline-h'
-              : '--editor-inspector-w';
-          saveSize(axis, parseInt(root.style.getPropertyValue(property), 10));
-        },
-        { signal },
-      );
-      splitter.addEventListener(
-        'keydown',
-        (event) => {
-          const direction =
-            axis === 'horizontal'
-              ? event.key === 'ArrowUp'
-                ? 1
-                : event.key === 'ArrowDown'
-                  ? -1
-                  : 0
-              : event.key === 'ArrowLeft'
-                ? 1
-                : event.key === 'ArrowRight'
-                  ? -1
-                  : 0;
-          if (!direction) return;
-          event.preventDefault();
-          const pane =
-            axis === 'horizontal'
-              ? this.dom.timelineSplitter?.nextElementSibling
-              : this.dom.videoInspector;
-          const current =
-            axis === 'horizontal'
-              ? pane?.getBoundingClientRect().height
-              : pane?.getBoundingClientRect().width;
-          saveSize(axis, applySize(axis, (current ?? 0) + direction * 20));
-        },
-        { signal },
-      );
-      splitter.addEventListener(
-        'dblclick',
-        () => {
-          delete savedLayout[axis];
-          root.style.removeProperty(
-            axis === 'horizontal'
-              ? '--editor-timeline-h'
-              : '--editor-inspector-w',
-          );
-          this.host.preferences.saveJsonStorage(
-            'hatewebcam-editor-layout',
-            savedLayout,
-          );
-        },
-        { signal },
-      );
-    };
-    bind(this.dom.inspectorSplitter, 'vertical');
-    bind(this.dom.timelineSplitter, 'horizontal');
   }
 
-  // Editor-only listeners are attached when the lazy editor chunk loads.
   bindVideoEditorEvents() {
     const { signal } = this.lifetime;
     if (this.dom.timelineViewport) {
@@ -1870,7 +1461,7 @@ export class EditorWorkspace {
     }
     document.addEventListener(
       'keydown',
-      this.handleVideoEditorKeydown.bind(this),
+      (event: KeyboardEvent) => handleVideoEditorKeydown(this, event),
       { signal },
     );
     window.addEventListener(

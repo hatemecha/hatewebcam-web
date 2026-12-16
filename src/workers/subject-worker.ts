@@ -4,7 +4,10 @@ import {
   ImageSegmenter,
   type MPMask,
 } from '@mediapipe/tasks-vision';
-import { SubjectMotionAnalyzer, type PoseLandmark } from '../media/subject/subject-motion.ts';
+import {
+  SubjectMotionAnalyzer,
+  type PoseLandmark,
+} from '../media/subject/subject-motion.ts';
 import type { SubjectAssets } from '../media/subject/mediapipe-paths.ts';
 import type {
   AnalyzeSubjectRequest,

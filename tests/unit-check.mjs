@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { finishPaletteDrag } from '../src/app/video-editor/palette-drag.ts';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
@@ -82,8 +83,12 @@ import {
   normalizeVisualConfig,
 } from '../src/media/visual-fx/config.ts';
 import { SubjectMotionAnalyzer } from '../src/media/subject/subject-motion.ts';
-import { createSeededRandom, seededInt } from '../src/media/subject/subject-prng.ts';
+import {
+  createSeededRandom,
+  seededInt,
+} from '../src/media/subject/subject-prng.ts';
 import { VisualFxSession } from '../src/app/video-editor/visual-fx-session.ts';
+import { editorStatusChannel } from '../src/presentation/status-channel.ts';
 import {
   SubjectMask,
   normalizeMaskBuffer,
@@ -1168,11 +1173,8 @@ function checkTimelineClipboardPasteIsAtomic() {
     renderVideoTimeline() {},
     updateVideoEffectInspector() {},
     updateTimelineClipboardStatus() {},
-    videoEditorStatus: {
-      textContent: '',
-      classList: { add() {}, remove() {} },
-    },
   };
+  editorStatusChannel.set(null);
   const workspace = new EditorWorkspace(app.editor, app, app);
   workspace.selectedVideoEffectId = look.id;
   workspace.selectedVideoEffectIds = new Set([look.id, blob.id]);
@@ -1190,7 +1192,7 @@ function checkTimelineClipboardPasteIsAtomic() {
     'a paste that fails midway must not push an undo entry',
   );
   assert.match(
-    app.videoEditorStatus.textContent,
+    editorStatusChannel.get()?.text ?? '',
     /recorte/i,
     'a paste that fails midway should report the trim error',
   );
@@ -2226,9 +2228,13 @@ function checkPaletteDropUsesEffectTypeRow() {
     },
     editor: {
       source: { file: {} },
+      timelineView: { removeDragGhost() {} },
     },
     removeTimelineDragGhost() {},
     clearTimelineDropTargets() {},
+    timelineTrackArea: {
+      getBoundingClientRect: () => ({ top: 0, bottom: 100, height: 100 }),
+    },
     updateEffectTrackHighlight() {},
     showStatus() {},
     hideStatus() {},
@@ -2236,13 +2242,12 @@ function checkPaletteDropUsesEffectTypeRow() {
   const workspace = new EditorWorkspace(app.editor, app, app);
   workspace.paletteDragState = { type: 'blob', chip, moved: true };
   workspace.updateEffectTrackHighlight = () => {};
-  workspace.getTimelineRowFromClientY = () => 'face';
+  workspace.getTimelineTrackCount = () => 4;
   workspace.getTimelineTime = () => 4;
   workspace.addTimelineEffectClip = (type, time) => {
     addedType = `${type}:${time}`;
   };
-  workspace.removeTimelineDragGhost = () => {};
-  workspace.finishPaletteDrag({ pointerId: 1, clientX: 100, clientY: 50 });
+  finishPaletteDrag(workspace, { pointerId: 1, clientX: 100, clientY: 80 });
   assert.equal(
     addedType,
     'blob:4',

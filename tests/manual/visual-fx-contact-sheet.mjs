@@ -20,7 +20,8 @@ await page.goto(BASE + '/');
 const result = await page.evaluate(
   async ({ systems, frameSamples }) => {
     const { VisualFxEffect } = await import('/src/media/visual-fx/effect.ts');
-    const { normalizeVisualConfig } = await import('/src/media/visual-fx/config.ts');
+    const { normalizeVisualConfig } =
+      await import('/src/media/visual-fx/config.ts');
 
     const source = document.createElement('canvas');
     source.width = 320;

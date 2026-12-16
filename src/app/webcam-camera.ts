@@ -1,3 +1,4 @@
+import type { StatusChannel } from '../presentation/status-channel.ts';
 import { hideStatus, showStatus } from '../presentation/feedback.ts';
 import type { WebcamPreferences } from './webcam-preferences.ts';
 import {
@@ -63,7 +64,7 @@ interface WebcamCameraHost {
     | 'resetCadence'
   >;
   detectors: Pick<Detectors, 'blob' | 'face' | 'blink'>;
-  captureStatus: HTMLElement | null;
+  captureStatus: StatusChannel | null;
   flipH: boolean;
   flipV: boolean;
   rotation: number;

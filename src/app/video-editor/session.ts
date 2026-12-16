@@ -1,10 +1,13 @@
+import { bindTimelinePaletteDrag } from './palette-drag.ts';
+import { bindEditorSplitters } from './editor-splitters.ts';
+import { editorStatusChannel } from '../../presentation/status-channel.ts';
 import { setEditorActions } from '../../lib/editor/editor-store.ts';
 import { updateEditAssistPanel } from '../../lib/editor/edit-assist-panel.ts';
 import { updateEditorUiState } from '../../lib/editor/editor-state.ts';
 import { mountVisualFxInspector } from '../../lib/editor/mount-visual-fx.ts';
 import { EditorHistory } from '../../domain/editor/editor-history.ts';
 import { VideoTimeline } from '../../domain/editor/video-timeline.ts';
-import type { readAppDom } from '../../presentation/dom.ts';
+import type { EditorDom } from '../../presentation/dom.ts';
 import { EditAssistController } from '../edit-assist-controller.ts';
 import { showStatus } from '../../presentation/feedback.ts';
 import { formatDurationDetailed } from '../../domain/media-format.ts';
@@ -50,15 +53,15 @@ export class VideoEditorSession {
   readonly timelineEffects: TimelineEffects;
   private unmountInspector: (() => void) | null = null;
 
-  constructor(host: VideoEditorHost, dom: ReturnType<typeof readAppDom>) {
-    const { videoEl: video, videoEditorStatus } = dom;
+  constructor(host: VideoEditorHost, dom: EditorDom) {
+    const { videoEl: video } = dom;
     const { renderer } = host;
     this.workspace = new EditorWorkspace(this, dom, host);
     const { workspace } = this;
     const showEditorStatus = (
       message: string,
       type: 'info' | 'success' | 'warning' | 'error',
-    ) => showStatus(videoEditorStatus, message, type);
+    ) => showStatus(editorStatusChannel, message, type);
     this.source = new VideoFileSource(video);
     this.exporter = new VideoExporter(this, host);
     this.editAssist = new EditAssistController({
@@ -127,8 +130,8 @@ export class VideoEditorSession {
   start(inspector: HTMLElement | null): void {
     setEditorActions(this.workspace);
     this.workspace.bindVideoEditorEvents();
-    this.workspace.bindTimelinePaletteDrag();
-    this.workspace.bindEditorSplitters();
+    bindTimelinePaletteDrag(this.workspace);
+    bindEditorSplitters(this.workspace);
     this.transport.bind();
     if (inspector)
       this.unmountInspector = mountVisualFxInspector(inspector, this.visualFx);
