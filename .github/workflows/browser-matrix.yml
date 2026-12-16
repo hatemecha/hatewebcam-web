@@ -4,6 +4,14 @@ name: Browser matrix
 # Ubuntu runners provide the system libraries WebKit needs, which the local
 # Fedora host does not.
 on:
+  push:
+    branches: [dev]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'playwright*.mjs'
+      - 'package*.json'
+      - '.github/workflows/browser-matrix.yml'
   workflow_dispatch:
     inputs:
       update_snapshots:
@@ -14,10 +22,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: browser-matrix-${{ github.ref }}-${{ matrix.project }}
-  cancel-in-progress: true
-
 jobs:
   browsers:
     strategy:
@@ -26,6 +30,9 @@ jobs:
         project: [firefox, webkit]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    concurrency:
+      group: browser-matrix-${{ github.ref }}-${{ matrix.project }}
+      cancel-in-progress: true
 
     steps:
       - name: Checkout
