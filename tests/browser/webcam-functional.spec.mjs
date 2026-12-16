@@ -18,6 +18,7 @@ async function mockCameraError(page, name, failCount = 999) {
       const mediaDevices = navigator.mediaDevices;
       const original = mediaDevices.getUserMedia.bind(mediaDevices);
       let calls = 0;
+      window.__testWrapperInitRan = true;
       mediaDevices.getUserMedia = (constraints) => {
         calls += 1;
         if (calls <= failures) {
@@ -92,6 +93,19 @@ test('retry starts the camera after a transient error', async ({ page }) => {
       title: document.querySelector('#cameraStateTitle')?.textContent,
       placeholder: document.querySelector('#previewPlaceholder')?.className,
       gUM: navigator.mediaDevices.getUserMedia.toString().slice(0, 160),
+      sameDevices: navigator.mediaDevices === window.__fixtureMediaDevices,
+      fixtureInit: window.__fixtureInitRan,
+      testWrapperInit: window.__testWrapperInitRan,
+      ownGum: Object.prototype.hasOwnProperty.call(
+        navigator.mediaDevices,
+        'getUserMedia',
+      ),
+      descriptor: String(
+        Object.getOwnPropertyDescriptor(
+          navigator.mediaDevices,
+          'getUserMedia',
+        )?.value,
+      ).slice(0, 160),
     })),
   );
   await waitForCamera(page);

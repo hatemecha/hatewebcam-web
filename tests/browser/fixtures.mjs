@@ -8,6 +8,10 @@ const installWebkitFakeCamera = () => {
   Object.defineProperty(mediaDevices, '__hatewebcamFakeCamera', {
     value: true,
   });
+  Object.defineProperty(window, '__fixtureMediaDevices', {
+    value: mediaDevices,
+  });
+  window.__fixtureInitRan = true;
 
   const draw = (ctx, frame) => {
     const width = 640;

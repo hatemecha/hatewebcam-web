@@ -128,6 +128,13 @@ test('leaving the editor cancels the source probe and revokes its URL', async ({
       log: window.__webkitFakeCameraLog,
       title: document.querySelector('#cameraStateTitle')?.textContent,
       placeholder: document.querySelector('#previewPlaceholder')?.className,
+      sameDevices: navigator.mediaDevices === window.__fixtureMediaDevices,
+      fixtureInit: window.__fixtureInitRan,
+      ownGum: Object.prototype.hasOwnProperty.call(
+        navigator.mediaDevices,
+        'getUserMedia',
+      ),
+      gUM: navigator.mediaDevices.getUserMedia.toString().slice(0, 160),
     })),
   );
   await expect(page.locator('#btnTakePhoto')).toBeEnabled();
