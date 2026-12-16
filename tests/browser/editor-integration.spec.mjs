@@ -18,6 +18,9 @@ test('timeline clips support add, undo, redo and delete', async ({ page }) => {
 
   await page.locator('.timeline-palette-chip[data-effect-type="look"]').click();
   await expect(page.locator('.timeline-item')).toHaveCount(1);
+  await expect(
+    page.locator('.timeline-track[data-track="look"] .timeline-item'),
+  ).toHaveCount(1);
   await expect(page.locator('#btnEditorUndo')).toBeEnabled();
 
   await page.locator('#btnEditorUndo').click();
@@ -200,6 +203,14 @@ test('an invalid project file reports a recoverable error', async ({
     mimeType: 'application/json',
     buffer: Buffer.from('{"version": 99}'),
   });
+  await expect(page.locator('#videoEditorStatus')).toContainText(
+    'El archivo de proyecto no es válido.',
+  );
+  await page.locator('#languageSelect').selectOption('en');
+  await expect(page.locator('#videoEditorStatus')).toContainText(
+    'The project file is invalid.',
+  );
+  await page.locator('#languageSelect').selectOption('es');
   await expect(page.locator('#videoEditorStatus')).toContainText(
     'El archivo de proyecto no es válido.',
   );

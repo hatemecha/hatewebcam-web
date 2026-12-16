@@ -1,5 +1,5 @@
 import { writable } from 'svelte/store';
-import type { StatusType } from '../../../js/app/feedback.ts';
+import type { StatusType } from '../../presentation/feedback.ts';
 
 export type ColorPickTarget = 'quick' | 'advanced';
 export interface ColorPickFeedback {

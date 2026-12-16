@@ -125,19 +125,19 @@ export function getExportModalState(): ExportModalState {
   return cloneExport(exportState);
 }
 
-export function replaceCaptureChromeState(next: CaptureChromeState): void {
+function replaceCaptureChromeState(next: CaptureChromeState): void {
   chromeState = cloneChrome(next);
   const snapshot = getCaptureChromeState();
   for (const listener of chromeListeners) listener(snapshot);
 }
 
-export function replaceCapturePreviewState(next: CapturePreviewState): void {
+function replaceCapturePreviewState(next: CapturePreviewState): void {
   previewState = clonePreview(next);
   const snapshot = getCapturePreviewState();
   for (const listener of previewListeners) listener(snapshot);
 }
 
-export function replaceExportModalState(next: ExportModalState): void {
+function replaceExportModalState(next: ExportModalState): void {
   exportState = cloneExport(next);
   const snapshot = getExportModalState();
   for (const listener of exportListeners) listener(snapshot);
@@ -187,10 +187,4 @@ export function subscribeExportModalState(
   exportListeners.add(listener);
   listener(getExportModalState());
   return () => exportListeners.delete(listener);
-}
-
-export function resetCaptureSessionState(): void {
-  replaceCaptureChromeState(initialChrome);
-  replaceCapturePreviewState(initialPreview);
-  replaceExportModalState(initialExport);
 }

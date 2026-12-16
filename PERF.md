@@ -4,7 +4,7 @@ Notas de ingeniería sobre decisiones de rendimiento. Para reproducir números, 
 
 ## Carga inicial y editor diferido
 
-El bootstrap webcam no importa el motor del editor. `js/app/editor-install.mjs`
+El bootstrap webcam no importa el motor del editor. `src/app/editor-install.ts`
 (timeline, Edit Assist, sesión de exportación y Visual FX) se solicita con `import()`
 en el primer cambio a Video. Referencia del build de producción sin comprimir:
 ~312 kB de JS inicial principal + ~45 kB de chunks compartidos, y ~119 kB en el chunk

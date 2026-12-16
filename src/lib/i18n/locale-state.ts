@@ -1,12 +1,12 @@
 export type Locale = 'es' | 'en';
 
-export const LOCALE_STORAGE_KEY = 'hatewebcam_locale';
+const LOCALE_STORAGE_KEY = 'hatewebcam_locale';
 
 const supported = new Set<Locale>(['es', 'en']);
 let locale: Locale = 'es';
 const listeners = new Set<(value: Locale) => void>();
 
-export function isLocale(value: string): value is Locale {
+function isLocale(value: string): value is Locale {
   return supported.has(value as Locale);
 }
 
@@ -16,11 +16,16 @@ export function getLocale(): Locale {
 
 export function subscribeLocale(listener: (value: Locale) => void): () => void {
   listeners.add(listener);
-  listener(locale);
+  try {
+    listener(locale);
+  } catch (error) {
+    listeners.delete(listener);
+    throw error;
+  }
   return () => listeners.delete(listener);
 }
 
-export function detectLocale(): Locale {
+function detectLocale(): Locale {
   try {
     const stored = localStorage.getItem(LOCALE_STORAGE_KEY);
     if (stored && isLocale(stored)) return stored;

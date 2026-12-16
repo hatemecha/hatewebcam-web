@@ -6,7 +6,12 @@
   import AdjustPanel from './AdjustPanel.svelte';
   import type { ProjectActions } from './editor-state';
 
-  let { projects }: { projects: ProjectActions } = $props();
+  import type { WebcamControlsAdapter } from '../webcam/types';
+
+  let {
+    projects,
+    effects,
+  }: { projects: ProjectActions; effects: WebcamControlsAdapter } = $props();
 </script>
 
 <aside
@@ -87,7 +92,7 @@
       aria-labelledby="tabInspectorAdjust"
       hidden={$editorState.inspectorTab !== 'adjust'}
     >
-      <AdjustPanel />
+      <AdjustPanel {effects} />
     </div>
   </div>
 </aside>

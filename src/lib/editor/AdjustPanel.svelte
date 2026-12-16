@@ -1,6 +1,10 @@
 <script lang="ts">
   import { m } from '../i18n/text.svelte';
   import { editorState } from './editor-store';
+  import EffectsControls from '../webcam/EffectsControls.svelte';
+  import type { WebcamControlsAdapter } from '../webcam/types';
+
+  let { effects }: { effects: WebcamControlsAdapter } = $props();
 </script>
 
 <div
@@ -53,4 +57,13 @@
   >
     {$editorState.visualFxStatus ? m($editorState.visualFxStatus) : ''}
   </div>
+  {#if $editorState.mode === 'video'}
+    <div
+      id="effectsControlsSlot"
+      class="is-contextual"
+      data-i18n-owner="svelte"
+    >
+      <EffectsControls adapter={effects} />
+    </div>
+  {/if}
 </div>

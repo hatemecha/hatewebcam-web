@@ -1,7 +1,11 @@
 <script lang="ts">
+  import StatusMessage from '../shell/StatusMessage.svelte';
+  import { captureStatusChannel } from '../../presentation/status-channel.ts';
   import { m } from '../i18n/text.svelte';
   import { webcamPanel } from '../webcam/panel-store';
   import { captureChrome } from './session-store';
+  import PreviewMetrics from '../preview/PreviewMetrics.svelte';
+  import DetectorChips from '../preview/DetectorChips.svelte';
   import type { CaptureBarAdapter } from './types';
 
   let { adapter }: { adapter: CaptureBarAdapter } = $props();
@@ -27,12 +31,11 @@
         </select>
       </span>
     </label>
-    <div
-      class="capture-bar-status"
+    <StatusMessage
       id="captureStatus"
-      role="status"
-      aria-live="polite"
-    ></div>
+      base="capture-bar-status"
+      channel={captureStatusChannel}
+    />
     <div class="capture-actions">
       <button
         type="button"
@@ -83,11 +86,15 @@
       class="preview-diagnostics"
       id="previewMetricsMount"
       data-i18n-owner="svelte"
-    ></div>
+    >
+      <PreviewMetrics />
+    </div>
     <div
       class="detector-chips"
       id="effectsInfo"
       aria-label={m('Estado de detectores')}
-    ></div>
+    >
+      <DetectorChips />
+    </div>
   </div>
 </div>

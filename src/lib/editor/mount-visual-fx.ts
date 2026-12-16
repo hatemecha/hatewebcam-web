@@ -1,5 +1,5 @@
 import { mount, unmount } from 'svelte';
-import type { VisualFxSession } from '../../../js/app/video-editor/visual-fx-session.ts';
+import type { VisualFxSession } from '../../app/video-editor/visual-fx-session.ts';
 import VisualFxInspector from './VisualFxInspector.svelte';
 
 export function mountVisualFxInspector(

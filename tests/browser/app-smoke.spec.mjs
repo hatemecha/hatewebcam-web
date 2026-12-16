@@ -283,13 +283,22 @@ test('Visual FX only initializes person assets when requested', async ({
     return null;
   };
 
+  // Firefox does not report the vision loader script fetched by the subject
+  // worker to page or context network events (its WASM and model fetches are
+  // reported). The loader is still required for the graph to start, which the
+  // Chromium run asserts; Firefox keeps the pose, WASM and failure checks.
+  const observesWorkerScriptLoads = test.info().project.name !== 'firefox';
   const subjectAssetsReady = () => {
     const kinds = new Set(
       [...requestedSubjectAssets]
         .map((name) => classifySubjectAsset(`http://local/${name}`))
         .filter(Boolean),
     );
-    return kinds.has('pose') && kinds.has('wasm-js') && kinds.has('wasm-bin');
+    return (
+      kinds.has('pose') &&
+      kinds.has('wasm-bin') &&
+      (!observesWorkerScriptLoads || kinds.has('wasm-js'))
+    );
   };
 
   page.on('pageerror', (error) => failures.push(`pageerror: ${error.message}`));
@@ -442,4 +451,20 @@ test('language can change while the camera is running', async ({ browser }) => {
     /Recording stopped|Video ready/i,
   );
   await context.close();
+});
+
+test('status messages follow a language change while they are visible', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.locator('#btnRecord').click();
+  await page.waitForTimeout(1200);
+  await page.locator('#btnRecord').click();
+  await expect(page.locator('#captureStatus')).toContainText(
+    'Video listo en vista previa',
+  );
+  await page.locator('#languageSelect').selectOption('en');
+  await expect(page.locator('#captureStatus')).toContainText(
+    'Video ready in the preview',
+  );
 });

@@ -1,7 +1,7 @@
 import {
   getCameraStatePresentation,
   type CameraStatePresentation,
-} from '../../../js/app/camera-state.ts';
+} from '../../app/camera-state.ts';
 import type { MessageKey } from '../i18n/catalog.ts';
 
 export interface PreviewPlaceholderActions {

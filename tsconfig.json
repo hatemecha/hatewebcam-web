@@ -13,6 +13,6 @@
     "resolveJsonModule": true,
     "types": ["svelte", "vite/client"]
   },
-  "include": ["src/**/*.ts", "src/**/*.svelte", "js/**/*.ts"],
-  "exclude": ["js/workers/*-worker.ts", "js/subject/*-worker.ts"]
+  "include": ["src/**/*.ts", "src/**/*.svelte"],
+  "exclude": ["src/workers/*-worker.ts", "src/media/subject/*-worker.ts"]
 }

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import StatusMessage from '../shell/StatusMessage.svelte';
+  import { editorStatusChannel } from '../../presentation/status-channel.ts';
   import { m } from '../i18n/text.svelte';
   import { editorState } from './editor-store';
   import EditAssistPanel from './EditAssistPanel.svelte';
@@ -119,12 +121,12 @@
         </li>
       </ol>
     </div>
-    <div
-      class="status-msg hidden"
+    <StatusMessage
       id="videoEditorStatus"
-      role="status"
-      aria-live="polite"
-    ></div>
+      base=""
+      channel={editorStatusChannel}
+      hiddenWhenEmpty
+    />
     <div class="video-project-advanced">
       <div class="spacer-8"></div>
       <EditAssistPanel />

@@ -1,5 +1,5 @@
 import { readonly, writable } from 'svelte/store';
-import type { EditAssistController } from '../../../js/app/edit-assist-controller.ts';
+import type { EditAssistController } from '../../app/edit-assist-controller.ts';
 import type { MessageKey } from '../i18n/catalog.ts';
 
 export interface EditAssistView {

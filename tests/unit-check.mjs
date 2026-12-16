@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import { finishPaletteDrag } from '../src/app/video-editor/palette-drag.ts';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   getProcessingFrameDimensions,
   getPreviewFrameDimensions,
-} from '../js/preview-metrics.ts';
+} from '../src/presentation/preview-metrics.ts';
 import {
   calculateExportBitrate,
   calculateFrameDurationUs,
@@ -22,13 +23,13 @@ import {
   buildEditorExportPreflight,
   snapFrameRate,
   shouldAppendFinalFrame,
-} from '../js/video-export.ts';
-import { CameraManager } from '../js/core/camera-manager.ts';
-import { createFaceMesh } from '../js/effects/face-mesh-client.ts';
+} from '../src/media/video-export.ts';
+import { CameraManager } from '../src/media/camera-manager.ts';
+import { createFaceMesh } from '../src/media/effects/face-mesh-client.ts';
 import {
   classifyCameraError,
   getCameraStatePresentation,
-} from '../js/app/camera-state.ts';
+} from '../src/app/camera-state.ts';
 import {
   formatBytes,
   formatDuration,
@@ -40,74 +41,88 @@ import {
   pickSupportedMimeType,
   snapVideoSourceFps,
   timestamp,
-} from '../js/app/media-format.ts';
-import { VideoTimeline } from '../js/editor/video-timeline.ts';
-import { EditorHistory } from '../js/editor/editor-history.ts';
-import { BlobTracking } from '../js/effects/blob-tracking.ts';
-import { BlinkDetection } from '../js/effects/blink-detection.ts';
-import { FaceDetection } from '../js/effects/face-detection.ts';
-import { RENDER_PROFILES } from '../js/app/render-engine.ts';
-import { calculateTimelineTickInterval } from '../js/app/timeline-view.ts';
+} from '../src/domain/media-format.ts';
+import { VideoTimeline } from '../src/domain/editor/video-timeline.ts';
+import { EditorHistory } from '../src/domain/editor/editor-history.ts';
+import { BlobTracking } from '../src/media/effects/blob-tracking.ts';
+import { BlinkDetection } from '../src/media/effects/blink-detection.ts';
+import { FaceDetection } from '../src/media/effects/face-detection.ts';
+import { RENDER_PROFILES } from '../src/media/render-engine.ts';
+import { calculateTimelineTickInterval } from '../src/presentation/timeline-view.ts';
 import {
   DEFAULT_IMAGE_SETTINGS,
   PERFORMANCE_MODE_PRESETS,
   TIMELINE_TRACK_COUNT,
-} from '../js/app/constants.ts';
-import { EditAssistController } from '../js/app/edit-assist-controller.ts';
+} from '../src/domain/constants.ts';
+import { EditAssistController } from '../src/app/edit-assist-controller.ts';
 import {
   getEditorUiState,
   subscribeEditorUiState,
   updateEditorUiState,
 } from '../src/lib/editor/editor-state.ts';
-import { SettingsStore } from '../js/app/settings-store.ts';
-import { loadWebcamSettings } from '../js/app/webcam-settings.ts';
-import { Detectors } from '../js/app/detectors.ts';
-import { WebcamCamera } from '../js/app/webcam-camera.ts';
+import { SettingsStore } from '../src/app/settings-store.ts';
+import { initializeWebcam } from '../src/app/init.ts';
+import { loadWebcamSettings } from '../src/domain/webcam-settings.ts';
+import { Detectors } from '../src/media/detectors.ts';
+import { WebcamCamera } from '../src/app/webcam-camera.ts';
 import {
   TimelineEffects,
   automationIntensity,
   blendLook,
-} from '../js/app/video-editor/timeline-effects.ts';
-import { normalizeLookClipConfig } from '../js/app/video-editor/look-config.ts';
-import { VideoTransport } from '../js/app/video-editor/transport.ts';
-import { EditorProjects } from '../js/app/video-editor/projects.ts';
-import { PreviewRenderer } from '../js/app/preview-renderer.ts';
-import { VideoExporter } from '../js/app/video-editor/export.ts';
-import { applyEditorExportPreset } from '../js/app/export-settings.ts';
-import { EditorWorkspace } from '../js/app/video-editor/workspace.ts';
+} from '../src/app/video-editor/timeline-effects.ts';
+import { normalizeLookClipConfig } from '../src/app/video-editor/look-config.ts';
+import { VideoTransport } from '../src/app/video-editor/transport.ts';
+import { EditorProjects } from '../src/app/video-editor/projects.ts';
+import { PreviewRenderer } from '../src/presentation/preview-renderer.ts';
+import { VideoExporter } from '../src/app/video-editor/export.ts';
+import { applyEditorExportPreset } from '../src/domain/export-settings.ts';
+import { EditorWorkspace } from '../src/app/video-editor/workspace.ts';
+import {
+  copySelectedVideoEffects,
+  pasteVideoEffects,
+} from '../src/app/video-editor/timeline-clipboard.ts';
+import { TimelineView } from '../src/presentation/timeline-view.ts';
 import {
   createDefaultVisualConfig,
   migrateProjectToV2,
   normalizeVisualConfig,
-} from '../js/visual-fx/config.ts';
-import { SubjectMotionAnalyzer } from '../js/subject/subject-motion.ts';
-import { createSeededRandom, seededInt } from '../js/subject/subject-prng.ts';
-import { VisualFxSession } from '../js/app/video-editor/visual-fx-session.ts';
+} from '../src/media/visual-fx/config.ts';
+import { SubjectMotionAnalyzer } from '../src/media/subject/subject-motion.ts';
+import {
+  createSeededRandom,
+  seededInt,
+} from '../src/media/subject/subject-prng.ts';
+import { VisualFxSession } from '../src/app/video-editor/visual-fx-session.ts';
+import {
+  createStatusChannel,
+  editorStatusChannel,
+} from '../src/presentation/status-channel.ts';
+import { showStatus, hideStatusLater } from '../src/presentation/feedback.ts';
 import {
   SubjectMask,
   normalizeMaskBuffer,
   smoothMaskTemporal,
-} from '../js/subject/subject-mask.ts';
+} from '../src/media/subject/subject-mask.ts';
 import {
   buildLocalMotionRegions,
   getMotionAt,
   getStrongestMotionRegion,
-} from '../js/subject/subject-local-motion.ts';
+} from '../src/media/subject/subject-local-motion.ts';
 import {
   mapNormToCanvas,
   mapNormToSubjectSpace,
   getVideoDrawMetrics,
-} from '../js/subject/subject-frame-map.ts';
-import { SubjectAnalysisCache } from '../js/subject/subject-cache.ts';
+} from '../src/media/subject/subject-frame-map.ts';
+import { SubjectAnalysisCache } from '../src/media/subject/subject-cache.ts';
 import {
   SUBJECT_ANALYSIS_STATUS,
   SubjectAnalyzer,
-} from '../js/subject/subject-analyzer.ts';
-import { resolveSubjectAssetUrls } from '../js/subject/mediapipe-paths.ts';
+} from '../src/media/subject/subject-analyzer.ts';
+import { resolveSubjectAssetUrls } from '../src/media/subject/mediapipe-paths.ts';
 import {
   estimateTempoFromSamples,
   extractMediaAudioSamples,
-} from '../js/audio-tempo-analyzer.ts';
+} from '../src/media/audio-tempo-analyzer.ts';
 import {
   getShellState,
   subscribeShellState,
@@ -1057,76 +1072,34 @@ function checkTimelineClipSnappingHelper() {
 
 function checkTimelineClipsMountInTheirTrack() {
   assert.equal(TIMELINE_TRACK_COUNT, 6);
-  const faceTrack = {
-    classList: { contains: (name) => name === 'timeline-track-effects' },
-    child: null,
-    appendChild(el) {
-      this.child = el;
-      el.parent = this;
-    },
-  };
-  const blobTrack = {
-    classList: { contains: (name) => name === 'timeline-track-effects' },
-    child: null,
-    appendChild(el) {
-      this.child = el;
-      el.parent = this;
-    },
-  };
-  const app = {
-    editor: {
-      timeline: { duration: 10 },
-    },
-    clamp: (value, min, max) => Math.min(max, Math.max(min, value)),
-    timelineItems: { innerHTML: 'stale', appendChild() {} },
-    timelineTrackArea: {
-      querySelector(selector) {
-        if (selector.includes('"face"')) return faceTrack;
-        if (selector.includes('"blob"')) return blobTrack;
-        return null;
-      },
-      querySelectorAll() {
-        return [faceTrack.child, blobTrack.child].filter(Boolean);
-      },
-    },
-  };
+  const app = { editor: { timeline: { duration: 10 } } };
   const workspace = new EditorWorkspace(app.editor, app, app);
-  const faceEl = {
-    style: {},
-    parent: null,
-    closest(selector) {
-      return selector === '.timeline-track-effects' ? this.parent : null;
-    },
+  const item = {
+    id: 'face-clip',
+    type: 'face',
+    startTime: 2,
+    endTime: 4,
+    config: {},
   };
-  const blobEl = {
-    style: {},
-    parent: null,
-    closest(selector) {
-      return selector === '.timeline-track-effects' ? this.parent : null;
-    },
-  };
-  workspace.appendTimelineClip(faceEl, 'face');
-  workspace.appendTimelineClip(blobEl, 'blob');
-  workspace.positionTimelineRowElement(faceEl, 0, 2, 4);
-  workspace.positionTimelineRowElement(blobEl, 0, 2, 3);
-  assert.equal(
-    faceTrack.child,
-    faceEl,
-    'face clips must live in the faces track',
-  );
-  assert.equal(
-    blobTrack.child,
-    blobEl,
-    'color clips must live in the color track',
-  );
-  assert.equal(
-    faceEl.style.top,
-    '',
-    'in-track clips must not use overlay row offsets',
-  );
-  assert.equal(faceEl.style.height, '');
-  assert.equal(faceEl.style.left, '0%');
-  assert.equal(faceEl.style.width, '20%');
+  workspace.selectedVideoEffectIds.add(item.id);
+  const face = workspace.getTimelineClipView(item);
+  const blob = workspace.getTimelineClipView({
+    ...item,
+    id: 'color-clip',
+    type: 'blob',
+  });
+  assert.equal(face.type, 'face');
+  assert.equal(face.top, 'calc(4 * 100% / 6)');
+  assert.equal(blob.type, 'blob');
+  assert.equal(blob.top, 'calc(3 * 100% / 6)');
+  assert.equal(face.selected, true);
+  assert.equal(blob.selected, false);
+  assert.equal(face.left, '20%');
+  assert.equal(face.width, '20%');
+  const ruler = new TimelineView().getRulerPresentation(10, 720);
+  assert.equal(ruler.width, '720px');
+  assert.equal(ruler.ticks[0].left, '0%');
+  assert.equal(ruler.ticks.at(-1).left, '100%');
 }
 
 function checkTimelineMarkerIntervalsForInsertion() {
@@ -1181,8 +1154,8 @@ function checkTimelineClipboardBasics() {
   workspace.selectedVideoEffectId = look.id;
   workspace.selectedVideoEffectIds = new Set([look.id]);
   app.editor.timelineEffects = { sync: async () => {} };
-  workspace.copySelectedVideoEffects(false);
-  workspace.pasteVideoEffects(false);
+  copySelectedVideoEffects(workspace, false);
+  pasteVideoEffects(workspace, false);
   assert.equal(timeline.items.length, 2, 'paste should add a copied clip');
   assert.equal(timeline.items[1].startTime, 5);
   assert.equal(timeline.items[1].endTime, 6);
@@ -1209,17 +1182,14 @@ function checkTimelineClipboardPasteIsAtomic() {
     renderVideoTimeline() {},
     updateVideoEffectInspector() {},
     updateTimelineClipboardStatus() {},
-    videoEditorStatus: {
-      textContent: '',
-      classList: { add() {}, remove() {} },
-    },
   };
+  editorStatusChannel.set(null);
   const workspace = new EditorWorkspace(app.editor, app, app);
   workspace.selectedVideoEffectId = look.id;
   workspace.selectedVideoEffectIds = new Set([look.id, blob.id]);
-  workspace.copySelectedVideoEffects(false);
+  copySelectedVideoEffects(workspace, false);
   // Look fits at 9-10, the blob that follows would end past the trim.
-  workspace.pasteVideoEffects(false);
+  pasteVideoEffects(workspace, false);
   assert.equal(
     timeline.items.length,
     2,
@@ -1231,7 +1201,7 @@ function checkTimelineClipboardPasteIsAtomic() {
     'a paste that fails midway must not push an undo entry',
   );
   assert.match(
-    app.videoEditorStatus.textContent,
+    editorStatusChannel.get()?.key ?? '',
     /recorte/i,
     'a paste that fails midway should report the trim error',
   );
@@ -2267,28 +2237,52 @@ function checkPaletteDropUsesEffectTypeRow() {
     },
     editor: {
       source: { file: {} },
+      timelineView: { removeDragGhost() {} },
     },
     removeTimelineDragGhost() {},
     clearTimelineDropTargets() {},
+    timelineTrackArea: {
+      getBoundingClientRect: () => ({ top: 0, bottom: 100, height: 100 }),
+    },
     updateEffectTrackHighlight() {},
     showStatus() {},
     hideStatus() {},
   };
   const workspace = new EditorWorkspace(app.editor, app, app);
-  workspace.paletteDragState = { type: 'blob', chip, moved: true };
+  workspace.paletteDragState = {
+    type: 'blob',
+    chip,
+    pointerId: 1,
+    moved: true,
+  };
   workspace.updateEffectTrackHighlight = () => {};
-  workspace.getTimelineRowFromClientY = () => 'face';
+  workspace.getTimelineTrackCount = () => 4;
   workspace.getTimelineTime = () => 4;
   workspace.addTimelineEffectClip = (type, time) => {
     addedType = `${type}:${time}`;
   };
-  workspace.removeTimelineDragGhost = () => {};
-  workspace.finishPaletteDrag({ pointerId: 1, clientX: 100, clientY: 50 });
+  finishPaletteDrag(workspace, { pointerId: 1, clientX: 100, clientY: 80 });
   assert.equal(
     addedType,
     'blob:4',
     'palette drops must use the dragged effect type, not the row under the pointer',
   );
+  addedType = '';
+  workspace.paletteDragState = {
+    type: 'blob',
+    chip,
+    pointerId: 1,
+    moved: true,
+  };
+  finishPaletteDrag(workspace, { pointerId: 2, clientX: 100, clientY: 80 });
+  assert.ok(workspace.paletteDragState, 'unrelated pointers must be ignored');
+  finishPaletteDrag(
+    workspace,
+    { pointerId: 1, clientX: 100, clientY: 80 },
+    false,
+  );
+  assert.equal(addedType, '', 'cancelled drags must not insert clips');
+  assert.equal(workspace.paletteDragState, null);
 }
 
 async function checkEffectsOnlyExportSkipsBaseRender() {
@@ -3660,5 +3654,91 @@ function checkMessages() {
   }
   assert.deepEqual(missing, []);
 }
+
+async function checkWebcamStartupFailureStartsNoMedia() {
+  const storage = new Map();
+  const calls = [];
+  const preferences = new Proxy({}, { get: () => () => undefined });
+  const startup = (failAt) => ({
+    settingsStore: new SettingsStore({
+      storage: {
+        getItem: (key) => storage.get(key) ?? null,
+        setItem: (key, value) => storage.set(key, value),
+        removeItem: (key) => storage.delete(key),
+      },
+    }),
+    imageSettings: { performanceMode: false },
+    flipH: false,
+    flipV: false,
+    rotation: 0,
+    camera: {
+      preferredDeviceId: null,
+      applyPerformanceMode: async () => {
+        calls.push('performance');
+        if (failAt === 'performance') throw new Error('startup failed');
+      },
+      setCameraState: () => calls.push('camera-state'),
+      toggleCamera: async () => calls.push('toggle-camera'),
+      refreshCameraDevices: async () => calls.push('refresh-devices'),
+    },
+    preferences,
+    capture: { updateCaptureButtons: () => undefined },
+    detectors: { restore: async () => calls.push('restore-detectors') },
+  });
+  await assert.rejects(
+    initializeWebcam(startup('performance')),
+    /startup failed/,
+    'a failed startup step must surface its error',
+  );
+  assert.deepEqual(
+    calls,
+    ['performance'],
+    'no camera or detector work may start after an earlier startup step fails',
+  );
+  calls.length = 0;
+  const controller = new AbortController();
+  const abortedStartup = startup(null);
+  abortedStartup.camera.applyPerformanceMode = async () => {
+    calls.push('performance');
+    controller.abort();
+  };
+  await assert.rejects(
+    initializeWebcam(abortedStartup, controller.signal),
+    { name: 'AbortError' },
+    'aborted startup must not resume after an asynchronous step',
+  );
+  assert.deepEqual(calls, ['performance']);
+  calls.length = 0;
+  await initializeWebcam(startup(null));
+  assert.ok(
+    calls.includes('toggle-camera') && calls.includes('restore-detectors'),
+    'a successful startup starts camera and detectors',
+  );
+}
+
+await checkWebcamStartupFailureStartsNoMedia();
+
+async function checkNewerStatusSurvivesOlderHideTimer() {
+  const channel = createStatusChannel();
+  showStatus(channel, 'primer mensaje', 'info');
+  hideStatusLater(channel, 10);
+  showStatus(channel, 'segundo mensaje', 'warning');
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(
+    channel.get()?.key,
+    'segundo mensaje',
+    'a hide timer must not hide a message shown after it was scheduled',
+  );
+  showStatus(channel, 'tercer mensaje', 'info');
+  hideStatusLater(channel, 10);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(
+    channel.get(),
+    null,
+    'the current message hides when its timer fires',
+  );
+}
+
+await checkNewerStatusSurvivesOlderHideTimer();
 
 console.log('Unit check passed.');
