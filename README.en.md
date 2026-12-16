@@ -20,7 +20,7 @@ A **local** webcam and video editor in the browser: live filters, visual detecto
 
 ## Use
 
-Chromium (Chrome, Edge, Brave) is recommended. Firefox has automated functional coverage; Safari/WebKit is still being validated. Available video formats depend on the browser.
+Chromium (Chrome, Edge, Brave) is recommended. Firefox and WebKit have automated matrix coverage; real Safari compatibility may vary by version and codecs. Available video formats depend on the browser.
 
 1. Open the [live app](https://hatemecha.github.io/hatewebcam-web/) or serve it over `localhost`/`https` (never `file://`).
 2. Allow camera access or import a video from the Video tab.
