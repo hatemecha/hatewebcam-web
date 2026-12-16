@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.0-rc.1
+
+Primera release candidate de la línea 0.1.0. Sin cambios funcionales respecto de beta.2; consolida la validación y la publicación.
+
+- Matriz de navegadores completa y reproducida: Firefox en Ubuntu (con WebGL por software) y WebKit en macOS arm64, ambos con cámara simulada determinista y líneas base visuales propias.
+- Corregida la etiqueta por defecto de cámara para respetar el idioma activo cuando el navegador no expone un nombre de dispositivo.
+- Proceso de release documentado en `docs/release.md`, con actualización de versión, verificación, deploy de Pages y creación manual de tags y releases.
+- Avisos de terceros y assets vendorizados actualizados: MediaPipe Tasks Vision 1.0.1, modelos de pose/segmentación e IBM Plex.
+- Cobertura de regresión ampliada para arranque/cancelación, arrastre de paleta, cambio de idioma y liberación de workers.
+
 ## 0.1.0-beta.2
 
 Actualización de estabilización y migración interna, sin ampliar el alcance del producto.

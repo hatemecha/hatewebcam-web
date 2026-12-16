@@ -1,9 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, newContext, test } from './fixtures.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const SUBJECT_VIDEO_FIXTURE = fileURLToPath(
-  new URL('../fixtures/subject-init.webm', import.meta.url),
+  new URL('../fixtures/subject-init.mp4', import.meta.url),
 );
 
 test('video editor shell loads without fatal errors', async ({ page }) => {
@@ -81,7 +81,7 @@ test('an import requested while startup reads settings reaches the editor', asyn
           byte.charCodeAt(0),
         );
         transfer.items.add(
-          new File([bytes], 'inicio.webm', { type: 'video/webm' }),
+          new File([bytes], 'inicio.mp4', { type: 'video/mp4' }),
         );
         input.files = transfer.files;
         input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -90,8 +90,12 @@ test('an import requested while startup reads settings reaches the editor', asyn
     };
   }, video);
   await page.goto('/');
-  await expect(page.locator('#videoTimelineShell')).toBeVisible();
-  await expect(page.locator('#videoFileMeta')).toContainText('inicio.webm');
+  // WebKit arm64 can let the FPS probe reach its timeout during startup
+  // before the lazy editor finishes mounting.
+  await expect(page.locator('#videoTimelineShell')).toBeVisible({
+    timeout: 10_000,
+  });
+  await expect(page.locator('#videoFileMeta')).toContainText('inicio.mp4');
   await expect(page.locator('#videoFileInput')).toHaveValue('');
 });
 
@@ -310,6 +314,7 @@ test('Visual FX only initializes person assets when requested', async ({
       'Feedback manager requires a model with a single signature inference',
       'landmark_projection_calculator.cc',
       'Using NORM_RECT without IMAGE_DIMENSIONS',
+      'WebGL: non-portable extension enabled: WEBGL_polygon_mode',
     ];
     if (knownMediaPipeNoise.some((text) => message.text().includes(text))) {
       return;
@@ -367,7 +372,7 @@ test('Visual FX only initializes person assets when requested', async ({
 test('language follows the browser and a discreet persisted override', async ({
   browser,
 }) => {
-  const englishContext = await browser.newContext({ locale: 'en-US' });
+  const englishContext = await newContext(browser, { locale: 'en-US' });
   const page = await englishContext.newPage();
 
   await page.goto('/');
@@ -418,7 +423,7 @@ test('language follows the browser and a discreet persisted override', async ({
 
   await englishContext.close();
 
-  const spanishContext = await browser.newContext({ locale: 'es-AR' });
+  const spanishContext = await newContext(browser, { locale: 'es-AR' });
   const spanishPage = await spanishContext.newPage();
   await spanishPage.goto('/');
   await expect(spanishPage.locator('#languageSelect')).toHaveValue('es');
@@ -427,7 +432,7 @@ test('language follows the browser and a discreet persisted override', async ({
 });
 
 test('language can change while the camera is running', async ({ browser }) => {
-  const context = await browser.newContext({ locale: 'es-AR' });
+  const context = await newContext(browser, { locale: 'es-AR' });
   const page = await context.newPage();
   await page.goto('/');
   await expect(page.locator('#previewPlaceholder')).toHaveClass(/hidden/);

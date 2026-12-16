@@ -72,20 +72,17 @@ Comandos ejecutados sobre el estado final:
 
 - `npm run format:check`, `npm run lint`, `npm run typecheck`: sin errores ni avisos.
 - `npm test`: smoke, unitarias (incluye la prueba de arranque parcial) y Visual FX: pasan.
-- `npm run test:browser -- --workers=2 --update-snapshots=none` en Chromium: **70/70**. No se actualizó ninguna snapshot ni se cambió ningún presupuesto.
+- `npm run test:browser -- --workers=2 --update-snapshots=none` en Chromium: **71/71**. No se actualizó ninguna snapshot durante la verificación ni se cambió ningún presupuesto.
 - `npm run build`: correcto.
 - `npm audit` y `npm audit --omit=dev --audit-level=high`: 0 vulnerabilidades.
 
-Firefox (Playwright 1.61, con preferencias de cámara falsa). En local (GPU Intel), las pruebas de grabación, blanco y negro, MP4, assets de sujeto y Visual FX pasan tras las correcciones de esta tanda. En GitHub Actions (commit `a93f55f`, sin GPU real), quedan 10 snapshots sin línea base y 3 pruebas funcionales de WebGL/Visual FX fallando (`renderer.gl is null` y advertencias de WebGL). Esas tres pruebas no están resueltas en el runner.
+### Matriz de navegadores
 
-Causas corregidas en esta tanda:
+- **Firefox** (Playwright 1.61, Ubuntu 24.04 con Xvfb y Mesa llvmpipe): **71/71**. Las capturas visuales de Firefox tienen líneas base propias (`*-firefox.png`) generadas y revisadas en el runner; no se sobrescriben las de Chromium. El script del cargador de MediaPipe dentro del worker de sujeto no aparece en los eventos de red de Playwright para Firefox; la prueba de assets exige esa descarga solo en Chromium y en Firefox comprueba el modelo de pose, el WASM y la ausencia de fallos.
+- **WebKit** (Playwright 1.61, macOS arm64): **71/71**. Playwright no ofrece una cámara falsa nativa para WebKit; `tests/browser/fixtures.mjs` instala un `MediaStream` determinista desde un canvas para las pruebas que necesitan cámara y conserva una referencia fuerte al objeto `MediaDevices` parcheado para que WebKit no lo recree tras el recolector de basura. Las capturas visuales de WebKit tienen líneas base propias (`*-webkit.png`).
+- **Chromium** sigue siendo el navegador recomendado en README; la cobertura de Firefox y WebKit es automatizada en la matriz y no implica paridad total de códecs o de pila multimedia fuera de los escenarios cubiertos.
 
-- Grabación: Firefox acepta `vp8,opus` en `isTypeSupported` pero no arranca la grabación de un stream solo de vídeo (sin `dataavailable` ni `stop`). La lista ahora declara solo codecs de vídeo.
-- Visual FX: los render targets se inicializan al crearse, evitando la advertencia de inicialización perezosa de WebGL.
-
-Limitación observada: Firefox no informa a Playwright la descarga del script del cargador de MediaPipe dentro del worker de sujeto. La prueba de assets exige esa descarga solo en Chromium; en Firefox comprueba el modelo de pose, el WASM y la ausencia de fallos.
-
-WebKit (Playwright, Linux): no puede ejecutarse en el host Fedora local. El workflow `.github/workflows/browser-matrix.yml` lo ejecuta en Ubuntu 24.04. En la ejecución de GitHub Actions del commit `a93f55f` (antes de la división de `EditorWorkspace`), WebKit obtuvo 46 pasan / 24 fallan. La mayoría de fallos son pruebas de cámara: Playwright para WebKit en Linux no ofrece un dispositivo de cámara simulado como Chromium o Firefox, así que `getUserMedia` no entrega vídeo. Falta una simulación de `getUserMedia` para WebKit antes de poder juzgar la app en ese motor.
+## Deuda arquitectónica restante
 
 ## Deuda arquitectónica restante
 
@@ -93,7 +90,6 @@ WebKit (Playwright, Linux): no puede ejecutarse en el host Fedora local. El work
 - **`EditorWorkspace`** conserva la superficie `EditorActions` que usa Svelte. Historial, portapapeles y ajustes viven en `timeline-history.ts`, `timeline-clipboard.ts` y `adjustments-panel.ts`.
 - **Overlay de arrastre.** `timelineView.ensureDragGhost` crea el fantasma del arrastre fuera de Svelte. Podría pasar a un componente.
 - **Idioma de mensajes de estado.** Resuelto: los canales guardan claves y valores, y los componentes los traducen al renderizar, así que siguen el idioma activo.
-- **Snapshots solo para Chromium.** La cobertura visual de Firefox y WebKit requiere generar bases en esos navegadores, lo cual se decidió no hacer sin autorización.
 - **Tipos exportados sin consumo externo.** Se mantienen como contratos de módulo.
 
 ## Correcciones de estabilización
@@ -101,11 +97,12 @@ WebKit (Playwright, Linux): no puede ejecutarse en el host Fedora local. El work
 - El arranque comprueba el `AbortSignal` antes y después de la inicialización asíncrona. Si se cancela, no puede volver a iniciar cámara o detectores. El bootstrap registra su limpieza antes de ejecutar las acciones pendientes.
 - Cambiar el idioma mantiene los mensajes de estado del editor y los vuelve a traducir en lugar de ocultarlos. Se añadió una comprobación de ida y vuelta entre español e inglés.
 - El arrastre de la paleta distingue la confirmación de `pointerup` de `pointercancel` y `lostpointercapture`; un puntero ajeno o cancelado no puede insertar un clip.
-- La matriz Firefox/WebKit usa una pantalla virtual Xvfb y Mesa llvmpipe para intentar ejecutar WebGL real por software en el runner. No se omiten pruebas ni se aceptan snapshots nuevos de forma automática. Falta confirmar el resultado de esta configuración y la disponibilidad de cámara en WebKit.
+- La matriz Firefox/WebKit usa una pantalla virtual Xvfb y Mesa llvmpipe para Firefox y macOS arm64 para WebKit; no se omiten pruebas ni se aceptan snapshots nuevos de forma automática.
 
-## Validación de la beta.2
+## Validación de 0.1.0-rc.1
 
-- En el commit `7eb3ae9`, la CI general pasó. Firefox obtuvo 61/71 pruebas aprobadas: los 10 fallos fueron exclusivamente por ausencia de snapshots propios; las pruebas funcionales de WebGL pasaron con Mesa y Xvfb.
-- WebKit en Ubuntu obtuvo 41/71. El informe incluye fallos de cámara, importación de video y snapshots; no se consideran todos defectos de la aplicación ni se declara compatibilidad completa.
+- La CI general de Chromium pasó con formato, lint, typecheck, pruebas Node, Playwright y build.
+- Firefox pasó **71/71** en Ubuntu con WebGL por software y sus propias líneas base visuales.
+- WebKit pasó **71/71** en macOS arm64 con cámara determinista y sus propias líneas base visuales. El runner macOS Intel headless pierde el contexto WebGL, por eso la matriz usa macOS arm64.
 - La prueba de privacidad distingue las URLs `blob:` del propio origen de una conexión externa. WebKit reporta esas URLs locales como solicitudes.
-- La matriz pasa a ejecutar WebKit en macOS, que proporciona una pila multimedia más representativa de Safari. El resultado está pendiente; los snapshots no se generan ni se aceptan automáticamente.
+- Se corrigió la etiqueta por defecto de cámara para que siga el idioma activo (`Cámara {n}` / `Camera {n}`) cuando el dispositivo no expone un nombre.

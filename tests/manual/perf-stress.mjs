@@ -30,7 +30,7 @@ await page.getByRole('tab', { name: /video/i }).click();
 await page
   .locator('#videoFileInput')
   .setInputFiles(
-    fileURLToPath(new URL('../fixtures/subject-init.webm', import.meta.url)),
+    fileURLToPath(new URL('../fixtures/subject-init.mp4', import.meta.url)),
   );
 await page.locator('#videoTimelineShell').waitFor({ state: 'visible' });
 

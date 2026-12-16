@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 
 const CONFIG_KEY = 'hatewebcam_config';
 const PROFILES_KEY = 'hatewebcam_profiles';

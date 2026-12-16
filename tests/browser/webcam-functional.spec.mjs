@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { PreviewRenderer } from '../../src/presentation/preview-renderer.ts';
 import { DEFAULT_IMAGE_SETTINGS } from '../../src/domain/constants.ts';
 
@@ -324,7 +324,8 @@ test('detectors expose visible public summaries and primary ARIA states', async 
     'aria-pressed',
     'true',
   );
-  await page.keyboard.press('Tab');
+  const tabKey = test.info().project.name === 'webkit' ? 'Alt+Tab' : 'Tab';
+  await page.keyboard.press(tabKey);
   await expect(page.locator(':focus')).toBeVisible();
 });
 

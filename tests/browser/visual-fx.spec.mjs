@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -239,9 +239,7 @@ for (const width of [320, 768, 1024, 1440])
     await page
       .locator('#videoFileInput')
       .setInputFiles(
-        fileURLToPath(
-          new URL('../fixtures/subject-init.webm', import.meta.url),
-        ),
+        fileURLToPath(new URL('../fixtures/subject-init.mp4', import.meta.url)),
       );
     await page
       .locator('.timeline-palette-chip[data-effect-type="visual-fx"]')
@@ -280,7 +278,7 @@ test('macro and target commits keep playback stable without console errors', asy
   await page
     .locator('#videoFileInput')
     .setInputFiles(
-      fileURLToPath(new URL('../fixtures/subject-init.webm', import.meta.url)),
+      fileURLToPath(new URL('../fixtures/subject-init.mp4', import.meta.url)),
     );
   await page
     .locator('.timeline-palette-chip[data-effect-type="visual-fx"]')
@@ -363,7 +361,7 @@ test('Visual FX completes a real WebM export', async ({ page }) => {
   await page
     .locator('#videoFileInput')
     .setInputFiles(
-      fileURLToPath(new URL('../fixtures/subject-init.webm', import.meta.url)),
+      fileURLToPath(new URL('../fixtures/subject-init.mp4', import.meta.url)),
     );
   await page
     .locator('.timeline-palette-chip[data-effect-type="visual-fx"]')

@@ -1,7 +1,7 @@
 name: Browser matrix
 
 # Chromium runs in ci.yml. Firefox uses Linux software graphics; WebKit uses
-# macOS to exercise the media stack closest to Safari.
+# macOS arm64 to exercise the media stack closest to Safari with working WebGL.
 on:
   push:
     branches: [dev]
@@ -72,7 +72,7 @@ jobs:
           SNAPSHOTS: ${{ inputs.update_snapshots && 'all' || 'none' }}
         run: >-
           npx playwright test -c playwright.cross.config.mjs
-          --project=webkit --workers=2
+          --project=webkit --workers=1
           --update-snapshots=${{ env.SNAPSHOTS }}
           --reporter=list
 

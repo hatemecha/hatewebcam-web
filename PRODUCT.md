@@ -18,7 +18,7 @@ hatewebcam is a browser application for real-time webcam preview with image cont
 
 **Success looks like:** a visitor can open the app, grant camera access, apply filters and detectors, capture or import media, preview results, and download files locally with predictable behavior across supported browsers.
 
-**Current status:** release 0.1.0; interface and cross-browser behavior may still evolve (README).
+**Current status:** release candidate 0.1.0-rc.1; interface and cross-browser behavior may still evolve (README).
 
 ## Positioning
 
