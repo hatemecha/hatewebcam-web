@@ -37,9 +37,24 @@ export class VisualRenderer {
     if (this.fallbackHistory) this.fallbackHistory.width = 0;
   }
 
-  initialize() {
+  private releasePipeline() {
+    this.pipeline?.dispose();
+    this.pipeline = null;
+    const gl = this.gl;
+    this.gl = null;
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+
+  initialize(width: number, height: number) {
+    this.releasePipeline();
     this.output = document.createElement('canvas');
+    this.output.width = width;
+    this.output.height = height;
     this.previous = document.createElement('canvas');
+    this.previous.width = width;
+    this.previous.height = height;
+    this.failed = false;
+    this.topologyKey = '';
     const context = createGLContext(this.output);
     if (!context) {
       this.failed = true;
@@ -55,9 +70,17 @@ export class VisualRenderer {
     time: number,
     key = '',
   ): HTMLCanvasElement {
-    if (!this.output) {
+    const { width, height } = source;
+    // A WebGL drawing buffer can preserve stale pixels after canvas.width or
+    // canvas.height changes in WebKit. Recreate the output canvas and GL
+    // pipeline on a genuine source-size change instead of resizing in place.
+    if (
+      !this.output ||
+      this.output.width !== width ||
+      this.output.height !== height
+    ) {
       try {
-        this.initialize();
+        this.initialize(width, height);
       } catch {
         this.failed = true;
       }
@@ -65,7 +88,6 @@ export class VisualRenderer {
     const output = this.output;
     const previous = this.previous;
     if (!output || !previous) return source;
-    const { width, height } = source;
     const identity = `${key}:${width}:${height}`;
     if (
       identity !== this.key ||
@@ -88,12 +110,6 @@ export class VisualRenderer {
     this.key = identity;
     this.lastConfigFingerprint = configFingerprint;
 
-    if (previous.width !== width || previous.height !== height) {
-      previous.width = width;
-      previous.height = height;
-      output.width = width;
-      output.height = height;
-    }
     if (!this.failed && this.gl?.isContextLost()) {
       this.failed = true;
       this.reset();
@@ -173,11 +189,9 @@ export class VisualRenderer {
   }
 
   dispose() {
-    this.pipeline?.dispose();
-    this.pipeline = null;
+    this.releasePipeline();
     this.output = null;
     this.previous = null;
-    this.gl = null;
     this.topologyKey = '';
     this.failed = false;
     this.reset();
