@@ -958,14 +958,12 @@ export class WebcamCapture {
 
   private getRecordingProfile() {
     const mp4List = [
-      'video/mp4;codecs=avc1.64001F,mp4a.40.2',
-      'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
-      'video/mp4;codecs=h264,aac',
+      'video/mp4;codecs=avc1.64001F',
+      'video/mp4;codecs=avc1.42E01E',
+      'video/mp4;codecs=h264',
       'video/mp4',
     ];
     const webmList = [
-      'video/webm;codecs=vp9,opus',
-      'video/webm;codecs=vp8,opus',
       'video/webm;codecs=vp9',
       'video/webm;codecs=vp8',
       'video/webm',
