@@ -76,18 +76,22 @@ Comandos ejecutados sobre el estado final:
 - `npm run build`: correcto.
 - `npm audit` y `npm audit --omit=dev --audit-level=high`: 0 vulnerabilidades.
 
-Firefox (Playwright 1.61, con preferencias de cámara falsa): 58/70 pasan. Los 12 fallos son:
+Firefox (Playwright 1.61, con preferencias de cámara falsa, en local): tras corregir la grabación y el renderizado de Visual FX, las pruebas funcionales de Firefox pasan (sujeto, Visual FX, grabación, blanco y negro, MP4). Quedan 10 pruebas de snapshot visual sin línea base para Firefox; las bases solo existen para Chromium y no se generan sin revisar su aspecto.
 
-- 11 pruebas de snapshot visual sin línea base para Firefox (las bases están generadas solo para Chromium y no se generaron nuevas).
-- 1 de carga de assets de sujeto y 1 de grabación en blanco y negro, que tienen comportamiento distinto en Firefox sin resolver.
+Causas corregidas en esta tanda:
 
-WebKit no pudo ejecutarse. El host es Fedora 43 y el WebKit de Playwright espera las bibliotecas de Ubuntu 24.04 (`libicu` 74); el host solo tiene ICU 77 y no hay `sudo` disponible para instalar las dependencias. Queda sin verificar en este entorno.
+- Grabación: Firefox acepta `vp8,opus` en `isTypeSupported` pero no arranca la grabación de un stream solo de vídeo (sin `dataavailable` ni `stop`). La lista ahora declara solo codecs de vídeo.
+- Visual FX: los render targets se inicializan al crearse, evitando la advertencia de inicialización perezosa de WebGL.
+
+Limitación observada: Firefox no informa a Playwright la descarga del script del cargador de MediaPipe dentro del worker de sujeto. La prueba de assets exige esa descarga solo en Chromium; en Firefox comprueba el modelo de pose, el WASM y la ausencia de fallos.
+
+WebKit (Playwright, Linux): no puede ejecutarse en el host Fedora local. El workflow `.github/workflows/browser-matrix.yml` lo ejecuta en Ubuntu 24.04. En la ejecución de GitHub Actions del commit `a93f55f` (antes de la división de `EditorWorkspace`), WebKit obtuvo 46 pasan / 24 fallan. La mayoría de fallos son pruebas de cámara: Playwright para WebKit en Linux no ofrece un dispositivo de cámara simulado como Chromium o Firefox, así que `getUserMedia` no entrega vídeo. Falta una simulación de `getUserMedia` para WebKit antes de poder juzgar la app en ese motor.
 
 ## Deuda arquitectónica restante
 
 - **Capa de adaptadores.** `src/lib/app-adapters.ts` y los objetos de `main.ts` (`whenAppReady(...)`) son el contrato tipado entre Svelte y los controladores. Es un cableado de unos 300 líneas. Reemplazarlo por acciones de store requiere cambiar las props de todos los componentes; es un refactor propio y no se hizo a medias.
-- **`EditorWorkspace`** sigue con ~1,4 mil líneas (clips, portapapeles, ajustes, historial). El siguiente corte natural es el portapapeles/historial y el panel de ajustes.
+- **`EditorWorkspace`** conserva la superficie `EditorActions` que usa Svelte. Historial, portapapeles y ajustes viven en `timeline-history.ts`, `timeline-clipboard.ts` y `adjustments-panel.ts`.
 - **Overlay de arrastre.** `timelineView.ensureDragGhost` crea el fantasma del arrastre fuera de Svelte. Podría pasar a un componente.
-- **Idioma de mensajes de estado.** Los mensajes se traducen al mostrarse (comportamiento previo). Un cambio de idioma no re-traduce el último mensaje visible.
+- **Idioma de mensajes de estado.** Resuelto: los canales guardan claves y valores, y los componentes los traducen al renderizar, así que siguen el idioma activo.
 - **Snapshots solo para Chromium.** La cobertura visual de Firefox y WebKit requiere generar bases en esos navegadores, lo cual se decidió no hacer sin autorización.
 - **Tipos exportados sin consumo externo.** Se mantienen como contratos de módulo.
