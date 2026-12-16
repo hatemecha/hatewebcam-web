@@ -4,7 +4,7 @@
 
 Webcam y editor de video **local** en el navegador: filtros en vivo, detectores visuales, captura foto/video y un editor con Visual FX. Sin cuentas, sin backend y sin subir nada.
 
-**Usar en línea:** <https://hatemecha.github.io/hatewebcam-web/> · versión **0.1.0-beta.1**
+**Usar en línea:** <https://hatemecha.github.io/hatewebcam-web/> · versión **0.1.0-beta.2**
 
 ![Vista de hatewebcam](docs/images/webcam-desktop.jpg)
 
@@ -19,6 +19,8 @@ Webcam y editor de video **local** en el navegador: filtros en vivo, detectores 
 - Runtime vendorizado en `vendor/`, sin CDN.
 
 ## Usar
+
+Se recomienda Chromium (Chrome, Edge, Brave). Firefox tiene cobertura funcional automatizada; Safari/WebKit sigue en validación. Los formatos de video disponibles dependen del navegador.
 
 1. Abrí la [app en vivo](https://hatemecha.github.io/hatewebcam-web/) o servila en `localhost`/`https` (nunca `file://`).
 2. Permití la cámara o importá un video desde la pestaña Video.

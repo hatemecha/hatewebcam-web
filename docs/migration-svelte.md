@@ -102,3 +102,10 @@ WebKit (Playwright, Linux): no puede ejecutarse en el host Fedora local. El work
 - Cambiar el idioma mantiene los mensajes de estado del editor y los vuelve a traducir en lugar de ocultarlos. Se añadió una comprobación de ida y vuelta entre español e inglés.
 - El arrastre de la paleta distingue la confirmación de `pointerup` de `pointercancel` y `lostpointercapture`; un puntero ajeno o cancelado no puede insertar un clip.
 - La matriz Firefox/WebKit usa una pantalla virtual Xvfb y Mesa llvmpipe para intentar ejecutar WebGL real por software en el runner. No se omiten pruebas ni se aceptan snapshots nuevos de forma automática. Falta confirmar el resultado de esta configuración y la disponibilidad de cámara en WebKit.
+
+## Validación de la beta.2
+
+- En el commit `7eb3ae9`, la CI general pasó. Firefox obtuvo 61/71 pruebas aprobadas: los 10 fallos fueron exclusivamente por ausencia de snapshots propios; las pruebas funcionales de WebGL pasaron con Mesa y Xvfb.
+- WebKit en Ubuntu obtuvo 41/71. El informe incluye fallos de cámara, importación de video y snapshots; no se consideran todos defectos de la aplicación ni se declara compatibilidad completa.
+- La prueba de privacidad distingue las URLs `blob:` del propio origen de una conexión externa. WebKit reporta esas URLs locales como solicitudes.
+- La matriz pasa a ejecutar WebKit en macOS, que proporciona una pila multimedia más representativa de Safari. El resultado está pendiente; los snapshots no se generan ni se aceptan automáticamente.

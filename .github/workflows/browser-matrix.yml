@@ -1,8 +1,7 @@
 name: Browser matrix
 
-# Manual cross-browser run (Firefox, WebKit). Chromium runs on every push in ci.yml.
-# Ubuntu runners provide the system libraries WebKit needs, which the local
-# Fedora host does not.
+# Chromium runs in ci.yml. Firefox uses Linux software graphics; WebKit uses
+# macOS to exercise the media stack closest to Safari.
 on:
   push:
     branches: [dev]
@@ -27,8 +26,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [firefox, webkit]
-    runs-on: ubuntu-24.04
+        include:
+          - project: firefox
+            os: ubuntu-24.04
+          - project: webkit
+            os: macos-15
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     concurrency:
       group: browser-matrix-${{ github.ref }}-${{ matrix.project }}
@@ -50,7 +53,8 @@ jobs:
       - name: Install browser and system libraries
         run: npx playwright install --with-deps ${{ matrix.project }}
 
-      - name: Run browser checks
+      - name: Run Firefox checks
+        if: matrix.project == 'firefox'
         env:
           SNAPSHOTS: ${{ inputs.update_snapshots && 'all' || 'none' }}
           LIBGL_ALWAYS_SOFTWARE: '1'
@@ -59,6 +63,16 @@ jobs:
           xvfb-run -a -s "-screen 0 1920x1080x24"
           npx playwright test -c playwright.cross.config.mjs --headed
           --project=${{ matrix.project }} --workers=2
+          --update-snapshots=${{ env.SNAPSHOTS }}
+          --reporter=list
+
+      - name: Run WebKit checks
+        if: matrix.project == 'webkit'
+        env:
+          SNAPSHOTS: ${{ inputs.update_snapshots && 'all' || 'none' }}
+        run: >-
+          npx playwright test -c playwright.cross.config.mjs
+          --project=webkit --workers=2
           --update-snapshots=${{ env.SNAPSHOTS }}
           --reporter=list
 
