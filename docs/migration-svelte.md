@@ -76,7 +76,7 @@ Comandos ejecutados sobre el estado final:
 - `npm run build`: correcto.
 - `npm audit` y `npm audit --omit=dev --audit-level=high`: 0 vulnerabilidades.
 
-Firefox (Playwright 1.61, con preferencias de cámara falsa, en local): tras corregir la grabación y el renderizado de Visual FX, las pruebas funcionales de Firefox pasan (sujeto, Visual FX, grabación, blanco y negro, MP4). Quedan 10 pruebas de snapshot visual sin línea base para Firefox; las bases solo existen para Chromium y no se generan sin revisar su aspecto.
+Firefox (Playwright 1.61, con preferencias de cámara falsa). En local (GPU Intel), las pruebas de grabación, blanco y negro, MP4, assets de sujeto y Visual FX pasan tras las correcciones de esta tanda. En GitHub Actions (commit `a93f55f`, sin GPU real), quedan 10 snapshots sin línea base y 3 pruebas funcionales de WebGL/Visual FX fallando (`renderer.gl is null` y advertencias de WebGL). Esas tres pruebas no están resueltas en el runner.
 
 Causas corregidas en esta tanda:
 
