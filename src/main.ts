@@ -145,10 +145,8 @@ try {
     setShutterSound: (checked) => {
       whenAppReady(() => app.preferences.setPanelShutterSound(checked));
     },
-    setFlipH: (flipH) =>
-      whenAppReady(() => app.camera.setTransform({ flipH })),
-    setFlipV: (flipV) =>
-      whenAppReady(() => app.camera.setTransform({ flipV })),
+    setFlipH: (flipH) => whenAppReady(() => app.camera.setTransform({ flipH })),
+    setFlipV: (flipV) => whenAppReady(() => app.camera.setTransform({ flipV })),
     setRotation: (rotation) =>
       whenAppReady(() => app.camera.setTransform({ rotation })),
     applyPreset: (name) => {

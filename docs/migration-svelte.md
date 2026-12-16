@@ -27,4 +27,5 @@ La migración se entregó en la rama `refactor/svelte-ui-migration`. El punto de
 - Los indicadores de rendimiento y detección son hijos de CaptureBar. Los modales y los paneles forman parte del árbol Svelte. El inspector de Visual FX conserva su montaje diferido junto con la sesión del editor.
 - Los controles de efectos se renderizan en la ubicación correspondiente al modo, en vez de mover un nodo del DOM entre la barra lateral y el inspector. El estado sigue perteneciendo a los servicios y a los stores.
 - La timeline renderiza los clips, marcadores y regla temporal mediante Svelte. Los gestos publican una vista temporal del clip sin modificar el modelo hasta confirmar el arrastre. El transporte, la selección rectangular y las medidas de layout conservan las actualizaciones imperativas existentes.
+- Los mensajes de perfiles se conservan en un store reactivo para evitar referencias a nodos desmontados cuando cambia el modo.
 - La verificación de esta fase requiere ejecutar nuevamente las comprobaciones de Node, Playwright y los presupuestos de rendimiento; no reutilizar los resultados anteriores como validación de estos cambios.

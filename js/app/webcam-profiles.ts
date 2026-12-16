@@ -1,7 +1,11 @@
 import { translateCurrent } from '../../src/lib/i18n/translate.ts';
 import type { Detectors } from './detectors.ts';
 import { PROFILES_KEY, type ImageSettings } from './constants.ts';
-import { hideStatus, showStatus, type StatusType } from './feedback.ts';
+import type { StatusType } from './feedback.ts';
+import {
+  hideProfileStatus,
+  showProfileStatus,
+} from '../../src/lib/webcam/profile-status.ts';
 import type { SettingsStore } from './settings-store.ts';
 import type { WebcamCamera } from './webcam-camera.ts';
 import type { WebcamPreferences } from './webcam-preferences.ts';
@@ -18,7 +22,6 @@ import {
 
 interface ProfilesHost {
   settingsStore: SettingsStore;
-  dom: { profileStatus: HTMLElement | null };
   flipH: boolean;
   flipV: boolean;
   rotation: number;
@@ -52,9 +55,8 @@ export class WebcamProfiles {
   }
 
   private announce(message: string, type: StatusType): void {
-    const status = this.host.dom.profileStatus;
-    showStatus(status, message, type);
-    setTimeout(() => hideStatus(status), 2500);
+    showProfileStatus(message, type);
+    setTimeout(hideProfileStatus, 2500);
   }
 
   saveCurrent(): void {
@@ -183,11 +185,7 @@ export class WebcamProfiles {
 
   deleteAll(): void {
     if (this.names.length === 0) {
-      showStatus(
-        this.host.dom.profileStatus,
-        'No hay perfiles guardados',
-        'info',
-      );
+      showProfileStatus('No hay perfiles guardados', 'info');
       return;
     }
     if (
@@ -200,10 +198,6 @@ export class WebcamProfiles {
       return;
     this.selectedName = '';
     this.save({});
-    showStatus(
-      this.host.dom.profileStatus,
-      'Perfiles guardados eliminados',
-      'warning',
-    );
+    showProfileStatus('Perfiles guardados eliminados', 'warning');
   }
 }

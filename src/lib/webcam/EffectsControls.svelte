@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { profileStatus } from './profile-status';
   import { m } from '../i18n/text.svelte.ts';
   import { isMessageKey } from '../i18n/translate.ts';
   import { captureChrome } from '../capture/session-store';
@@ -796,11 +797,17 @@
       </button>
     </div>
     <div
-      class="status-msg hidden"
+      class={[
+        'status-msg',
+        $profileStatus.type,
+        { hidden: !$profileStatus.type },
+      ]}
       id="profileStatus"
       role="status"
       aria-live="polite"
-    ></div>
+    >
+      {$profileStatus.message}
+    </div>
     <button
       type="button"
       class="btn danger-outline"

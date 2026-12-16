@@ -56,6 +56,5 @@ export function readAppDom() {
     visualFxInspectorHost: element('#visualFxInspectorHost'),
     captureStatus: element('#captureStatus'),
     controlPanel: element('#controlPanel'),
-    profileStatus: element('#profileStatus'),
   };
 }

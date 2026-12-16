@@ -289,7 +289,7 @@ export class WebcamPreferences {
     if (this.storageWarningShown) return;
     this.storageWarningShown = true;
     showStatus(
-      this.host.dom.captureStatus || this.host.dom.profileStatus,
+      this.host.dom.captureStatus,
       'No se pudieron guardar los ajustes locales en este navegador.',
       'warning',
     );
