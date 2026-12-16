@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   webkit-probe:
-    runs-on: ubuntu-24.04
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -19,14 +19,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps webkit
-      - name: Run WebKit probe
-        run: npx playwright test -c playwright.cross.config.mjs --project=webkit --workers=2 --update-snapshots=none --reporter=list
-      - if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: webkit-probe-${{ github.run_id }}
-          path: |
-            test-results
-            tests/browser/*-snapshots
-          if-no-files-found: ignore
-          retention-days: 3
+      - name: Run WebKit Visual FX probe without fake camera
+        env:
+          HATEWEBCAM_TEST_FAKE_CAMERA: '0'
+        run: npx playwright test -c playwright.cross.config.mjs --project=webkit tests/browser/visual-fx.spec.mjs --workers=1 --reporter=list

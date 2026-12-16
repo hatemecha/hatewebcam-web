@@ -120,7 +120,11 @@ export async function newContext(browser, options) {
 
 export const test = base.extend({
   page: async ({ page, browserName }, use) => {
-    if (browserName === 'webkit') await installWebkitCamera(page);
+    if (
+      browserName === 'webkit' &&
+      process.env.HATEWEBCAM_TEST_FAKE_CAMERA !== '0'
+    )
+      await installWebkitCamera(page);
     await use(page);
   },
 });
