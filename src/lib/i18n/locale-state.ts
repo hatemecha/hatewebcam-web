@@ -16,7 +16,12 @@ export function getLocale(): Locale {
 
 export function subscribeLocale(listener: (value: Locale) => void): () => void {
   listeners.add(listener);
-  listener(locale);
+  try {
+    listener(locale);
+  } catch (error) {
+    listeners.delete(listener);
+    throw error;
+  }
   return () => listeners.delete(listener);
 }
 

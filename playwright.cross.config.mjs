@@ -20,6 +20,8 @@ export default {
           firefoxUserPrefs: {
             'media.navigator.streams.fake': true,
             'media.navigator.permission.disabled': true,
+            'webgl.forbid-software': false,
+            'webgl.force-enabled': true,
           },
         },
       },

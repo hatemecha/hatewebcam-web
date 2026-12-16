@@ -294,13 +294,13 @@ try {
   app = new WebcamApplication();
   const lifecycle = await app.start();
   disposeApplication = lifecycle.dispose;
-  let unsubscribeLocale: (() => void) | undefined;
+  const cleanup: { unsubscribeLocale?: () => void } = {};
   lifecycle.signal.addEventListener(
     'abort',
     () => {
       appReady = false;
       pendingActions.length = 0;
-      unsubscribeLocale?.();
+      cleanup.unsubscribeLocale?.();
       queueMicrotask(() => void disposeMountedRoot());
     },
     { once: true },
@@ -318,7 +318,7 @@ try {
     app.capture.publishCaptureChrome();
     updateShellState({ locale: getLocale() });
   };
-  unsubscribeLocale = subscribeLocale(() => {
+  cleanup.unsubscribeLocale = subscribeLocale(() => {
     refreshLocalizedUi();
     requestAnimationFrame(refreshLocalizedUi);
   });

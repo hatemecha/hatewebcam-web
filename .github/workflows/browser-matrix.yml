@@ -53,8 +53,11 @@ jobs:
       - name: Run browser checks
         env:
           SNAPSHOTS: ${{ inputs.update_snapshots && 'all' || 'none' }}
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          GALLIUM_DRIVER: llvmpipe
         run: >-
-          npx playwright test -c playwright.cross.config.mjs
+          xvfb-run -a -s "-screen 0 1920x1080x24"
+          npx playwright test -c playwright.cross.config.mjs --headed
           --project=${{ matrix.project }} --workers=2
           --update-snapshots=${{ env.SNAPSHOTS }}
           --reporter=list

@@ -95,3 +95,10 @@ WebKit (Playwright, Linux): no puede ejecutarse en el host Fedora local. El work
 - **Idioma de mensajes de estado.** Resuelto: los canales guardan claves y valores, y los componentes los traducen al renderizar, así que siguen el idioma activo.
 - **Snapshots solo para Chromium.** La cobertura visual de Firefox y WebKit requiere generar bases en esos navegadores, lo cual se decidió no hacer sin autorización.
 - **Tipos exportados sin consumo externo.** Se mantienen como contratos de módulo.
+
+## Correcciones de estabilización
+
+- El arranque comprueba el `AbortSignal` antes y después de la inicialización asíncrona. Si se cancela, no puede volver a iniciar cámara o detectores. El bootstrap registra su limpieza antes de ejecutar las acciones pendientes.
+- Cambiar el idioma mantiene los mensajes de estado del editor y los vuelve a traducir en lugar de ocultarlos. Se añadió una comprobación de ida y vuelta entre español e inglés.
+- El arrastre de la paleta distingue la confirmación de `pointerup` de `pointercancel` y `lostpointercapture`; un puntero ajeno o cancelado no puede insertar un clip.
+- La matriz Firefox/WebKit usa una pantalla virtual Xvfb y Mesa llvmpipe para intentar ejecutar WebGL real por software en el runner. No se omiten pruebas ni se aceptan snapshots nuevos de forma automática. Falta confirmar el resultado de esta configuración y la disponibilidad de cámara en WebKit.
