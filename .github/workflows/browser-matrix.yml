@@ -30,7 +30,7 @@ jobs:
           - project: firefox
             os: ubuntu-24.04
           - project: webkit
-            os: macos-15
+            os: macos-15-intel
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     concurrency:
