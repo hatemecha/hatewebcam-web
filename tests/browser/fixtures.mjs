@@ -8,10 +8,11 @@ const installWebkitFakeCamera = () => {
   Object.defineProperty(mediaDevices, '__hatewebcamFakeCamera', {
     value: true,
   });
-  Object.defineProperty(window, '__fixtureMediaDevices', {
+  // WebKit may collect and recreate the MediaDevices wrapper when the page
+  // has no strong reference to it, dropping the fake methods after GC.
+  Object.defineProperty(window, '__hatewebcamFakeCameraDevices', {
     value: mediaDevices,
   });
-  window.__fixtureInitRan = true;
 
   const draw = (ctx, frame) => {
     const width = 640;
@@ -87,7 +88,6 @@ const installWebkitFakeCamera = () => {
 
     const stop = track.stop.bind(track);
     track.stop = () => {
-      window.__webkitFakeCameraLog?.push('stop');
       clearInterval(timer);
       stop();
       canvas.remove();
@@ -103,19 +103,7 @@ const installWebkitFakeCamera = () => {
       groupId: 'fake-camera-group',
     },
   ];
-  const log = [];
-  Object.defineProperty(window, '__webkitFakeCameraLog', { value: log });
-  mediaDevices.getUserMedia = async (constraints) => {
-    log.push('getUserMedia');
-    try {
-      const stream = makeStream(constraints);
-      log.push('resolved');
-      return stream;
-    } catch (error) {
-      log.push(`error:${error?.name || String(error)}`);
-      throw error;
-    }
-  };
+  mediaDevices.getUserMedia = async (constraints) => makeStream(constraints);
 };
 
 export async function installWebkitCamera(target) {

@@ -1,7 +1,7 @@
 name: Browser matrix
 
 # Chromium runs in ci.yml. Firefox uses Linux software graphics; WebKit uses
-# macOS to exercise the media stack closest to Safari.
+# macOS arm64 to exercise the media stack closest to Safari with working WebGL.
 on:
   push:
     branches: [dev]
@@ -30,7 +30,7 @@ jobs:
           - project: firefox
             os: ubuntu-24.04
           - project: webkit
-            os: macos-15-intel
+            os: macos-26
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     concurrency:
