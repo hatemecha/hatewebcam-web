@@ -283,13 +283,22 @@ test('Visual FX only initializes person assets when requested', async ({
     return null;
   };
 
+  // Firefox does not report the vision loader script fetched by the subject
+  // worker to page or context network events (its WASM and model fetches are
+  // reported). The loader is still required for the graph to start, which the
+  // Chromium run asserts; Firefox keeps the pose, WASM and failure checks.
+  const observesWorkerScriptLoads = test.info().project.name !== 'firefox';
   const subjectAssetsReady = () => {
     const kinds = new Set(
       [...requestedSubjectAssets]
         .map((name) => classifySubjectAsset(`http://local/${name}`))
         .filter(Boolean),
     );
-    return kinds.has('pose') && kinds.has('wasm-js') && kinds.has('wasm-bin');
+    return (
+      kinds.has('pose') &&
+      kinds.has('wasm-bin') &&
+      (!observesWorkerScriptLoads || kinds.has('wasm-js'))
+    );
   };
 
   page.on('pageerror', (error) => failures.push(`pageerror: ${error.message}`));

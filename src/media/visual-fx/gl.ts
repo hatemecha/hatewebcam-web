@@ -234,6 +234,10 @@ export function createTarget(
     texture,
     0,
   );
+  // Initialize storage now: the first draw otherwise pays lazy texture
+  // initialization (a WebGL performance warning in Firefox).
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   return { texture, framebuffer, width, height };
 }
