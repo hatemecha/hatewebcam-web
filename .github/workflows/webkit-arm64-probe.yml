@@ -1,5 +1,9 @@
 name: WebKit arm64 probe
 on:
+  push:
+    branches: [dev]
+    paths:
+      - '.github/workflows/webkit-arm64-probe.yml'
   workflow_dispatch:
 permissions:
   contents: read
