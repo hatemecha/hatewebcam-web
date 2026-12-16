@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const SUBJECT_VIDEO_FIXTURE = fileURLToPath(
-  new URL('../fixtures/subject-init.webm', import.meta.url),
+  new URL('../fixtures/subject-init.mp4', import.meta.url),
 );
 
 async function openEditor(page) {
@@ -251,7 +251,7 @@ test('Edit Assist restores its settings and edits the marker grid', async ({
     buffer: Buffer.from(
       JSON.stringify({
         version: 2,
-        source: { name: 'subject-init.webm' },
+        source: { name: 'subject-init.mp4' },
         timeline: { items: [], markers: [] },
         editAssist: { bpm: 120, confidence: 0.8, offset: 0, markerStep: 4 },
       }),

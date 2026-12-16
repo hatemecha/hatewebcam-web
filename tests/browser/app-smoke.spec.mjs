@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const SUBJECT_VIDEO_FIXTURE = fileURLToPath(
-  new URL('../fixtures/subject-init.webm', import.meta.url),
+  new URL('../fixtures/subject-init.mp4', import.meta.url),
 );
 
 test('video editor shell loads without fatal errors', async ({ page }) => {
@@ -81,7 +81,7 @@ test('an import requested while startup reads settings reaches the editor', asyn
           byte.charCodeAt(0),
         );
         transfer.items.add(
-          new File([bytes], 'inicio.webm', { type: 'video/webm' }),
+          new File([bytes], 'inicio.mp4', { type: 'video/mp4' }),
         );
         input.files = transfer.files;
         input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -91,7 +91,7 @@ test('an import requested while startup reads settings reaches the editor', asyn
   }, video);
   await page.goto('/');
   await expect(page.locator('#videoTimelineShell')).toBeVisible();
-  await expect(page.locator('#videoFileMeta')).toContainText('inicio.webm');
+  await expect(page.locator('#videoFileMeta')).toContainText('inicio.mp4');
   await expect(page.locator('#videoFileInput')).toHaveValue('');
 });
 
