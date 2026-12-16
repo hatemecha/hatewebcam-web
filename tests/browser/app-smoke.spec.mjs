@@ -90,7 +90,11 @@ test('an import requested while startup reads settings reaches the editor', asyn
     };
   }, video);
   await page.goto('/');
-  await expect(page.locator('#videoTimelineShell')).toBeVisible();
+  // WebKit arm64 can let the FPS probe reach its timeout during startup
+  // before the lazy editor finishes mounting.
+  await expect(page.locator('#videoTimelineShell')).toBeVisible({
+    timeout: 10_000,
+  });
   await expect(page.locator('#videoFileMeta')).toContainText('inicio.mp4');
   await expect(page.locator('#videoFileInput')).toHaveValue('');
 });
