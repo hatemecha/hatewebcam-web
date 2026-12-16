@@ -72,7 +72,7 @@ jobs:
           SNAPSHOTS: ${{ inputs.update_snapshots && 'all' || 'none' }}
         run: >-
           npx playwright test -c playwright.cross.config.mjs
-          --project=webkit --workers=2
+          --project=webkit --workers=1
           --update-snapshots=${{ env.SNAPSHOTS }}
           --reporter=list
 

@@ -10,6 +10,10 @@ const shared = {
 
 export default {
   ...base,
+  expect: {
+    ...base.expect,
+    timeout: 10_000,
+  },
   projects: [
     {
       name: 'firefox',

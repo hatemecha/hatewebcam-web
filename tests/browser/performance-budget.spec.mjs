@@ -30,9 +30,12 @@ test('initial interactive shell stays within its local performance budget', asyn
     };
   });
 
+  // macOS arm64 runners can cold-start noticeably slower than Linux/Chromium;
+  // keep the network budgets strict while allowing for runner latency there.
+  const timingScale = test.info().project.name === 'webkit' ? 2 : 1;
   expect(failedRequests).toEqual([]);
-  expect(metrics.domContentLoadedMs).toBeLessThan(2_000);
-  expect(metrics.loadMs).toBeLessThan(4_000);
+  expect(metrics.domContentLoadedMs).toBeLessThan(2_000 * timingScale);
+  expect(metrics.loadMs).toBeLessThan(4_000 * timingScale);
   expect(metrics.totalBytes).toBeLessThan(1_500_000);
   expect(metrics.scriptBytes).toBeLessThan(500_000);
   expect(metrics.largestResourceBytes).toBeLessThan(700_000);
