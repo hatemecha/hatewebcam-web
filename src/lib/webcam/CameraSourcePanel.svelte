@@ -61,7 +61,9 @@
         >
           {#if $cameraSourceState.devicesStatus === 'ready'}
             {#each $cameraSourceState.devices as device, index (`${device.id}:${index}`)}
-              <option value={device.id}>{device.label}</option>
+              <option value={device.id}
+                >{device.label || m('Cámara {n}', { n: index + 1 })}</option
+              >
             {/each}
           {:else}
             <option value="">

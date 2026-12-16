@@ -3349,7 +3349,7 @@ function checkCameraSourceSelection() {
     ),
     {
       devices: [
-        { id: 'cam-a', label: 'Cámara 1' },
+        { id: 'cam-a', label: '' },
         { id: 'cam-b', label: 'Cámara B' },
       ],
       devicesStatus: 'ready',

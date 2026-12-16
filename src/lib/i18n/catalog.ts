@@ -778,6 +778,7 @@ export const englishMessages = {
   'Video / Look': 'Video / Look',
   'La exportación estable usa WebM sin audio.':
     'Stable export uses WebM without audio.',
+  'Cámara {n}': 'Camera {n}',
 } as const;
 
 export type MessageKey = keyof typeof englishMessages;

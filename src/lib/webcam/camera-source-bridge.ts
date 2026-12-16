@@ -87,9 +87,9 @@ export function resolveCameraDeviceSelection(
     };
   }
 
-  const options = list.map((device, index) => ({
+  const options = list.map((device) => ({
     id: String(device?.deviceId || ''),
-    label: device?.label || `Cámara ${index + 1}`,
+    label: device?.label || '',
   }));
   const wanted = preferredId || currentId || '';
   const match = options.find((device) => device.id === wanted);

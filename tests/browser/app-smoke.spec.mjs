@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, newContext, test } from './fixtures.mjs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -367,7 +367,7 @@ test('Visual FX only initializes person assets when requested', async ({
 test('language follows the browser and a discreet persisted override', async ({
   browser,
 }) => {
-  const englishContext = await browser.newContext({ locale: 'en-US' });
+  const englishContext = await newContext(browser, { locale: 'en-US' });
   const page = await englishContext.newPage();
 
   await page.goto('/');
@@ -418,7 +418,7 @@ test('language follows the browser and a discreet persisted override', async ({
 
   await englishContext.close();
 
-  const spanishContext = await browser.newContext({ locale: 'es-AR' });
+  const spanishContext = await newContext(browser, { locale: 'es-AR' });
   const spanishPage = await spanishContext.newPage();
   await spanishPage.goto('/');
   await expect(spanishPage.locator('#languageSelect')).toHaveValue('es');
@@ -427,7 +427,7 @@ test('language follows the browser and a discreet persisted override', async ({
 });
 
 test('language can change while the camera is running', async ({ browser }) => {
-  const context = await browser.newContext({ locale: 'es-AR' });
+  const context = await newContext(browser, { locale: 'es-AR' });
   const page = await context.newPage();
   await page.goto('/');
   await expect(page.locator('#previewPlaceholder')).toHaveClass(/hidden/);
