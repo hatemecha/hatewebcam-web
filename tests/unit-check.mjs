@@ -75,6 +75,7 @@ import { PreviewRenderer } from '../js/app/preview-renderer.ts';
 import { VideoExporter } from '../js/app/video-editor/export.ts';
 import { applyEditorExportPreset } from '../js/app/export-settings.ts';
 import { EditorWorkspace } from '../js/app/video-editor/workspace.ts';
+import { TimelineView } from '../js/app/timeline-view.ts';
 import {
   createDefaultVisualConfig,
   migrateProjectToV2,
@@ -1057,76 +1058,34 @@ function checkTimelineClipSnappingHelper() {
 
 function checkTimelineClipsMountInTheirTrack() {
   assert.equal(TIMELINE_TRACK_COUNT, 6);
-  const faceTrack = {
-    classList: { contains: (name) => name === 'timeline-track-effects' },
-    child: null,
-    appendChild(el) {
-      this.child = el;
-      el.parent = this;
-    },
-  };
-  const blobTrack = {
-    classList: { contains: (name) => name === 'timeline-track-effects' },
-    child: null,
-    appendChild(el) {
-      this.child = el;
-      el.parent = this;
-    },
-  };
-  const app = {
-    editor: {
-      timeline: { duration: 10 },
-    },
-    clamp: (value, min, max) => Math.min(max, Math.max(min, value)),
-    timelineItems: { innerHTML: 'stale', appendChild() {} },
-    timelineTrackArea: {
-      querySelector(selector) {
-        if (selector.includes('"face"')) return faceTrack;
-        if (selector.includes('"blob"')) return blobTrack;
-        return null;
-      },
-      querySelectorAll() {
-        return [faceTrack.child, blobTrack.child].filter(Boolean);
-      },
-    },
-  };
+  const app = { editor: { timeline: { duration: 10 } } };
   const workspace = new EditorWorkspace(app.editor, app, app);
-  const faceEl = {
-    style: {},
-    parent: null,
-    closest(selector) {
-      return selector === '.timeline-track-effects' ? this.parent : null;
-    },
+  const item = {
+    id: 'face-clip',
+    type: 'face',
+    startTime: 2,
+    endTime: 4,
+    config: {},
   };
-  const blobEl = {
-    style: {},
-    parent: null,
-    closest(selector) {
-      return selector === '.timeline-track-effects' ? this.parent : null;
-    },
-  };
-  workspace.appendTimelineClip(faceEl, 'face');
-  workspace.appendTimelineClip(blobEl, 'blob');
-  workspace.positionTimelineRowElement(faceEl, 0, 2, 4);
-  workspace.positionTimelineRowElement(blobEl, 0, 2, 3);
-  assert.equal(
-    faceTrack.child,
-    faceEl,
-    'face clips must live in the faces track',
-  );
-  assert.equal(
-    blobTrack.child,
-    blobEl,
-    'color clips must live in the color track',
-  );
-  assert.equal(
-    faceEl.style.top,
-    '',
-    'in-track clips must not use overlay row offsets',
-  );
-  assert.equal(faceEl.style.height, '');
-  assert.equal(faceEl.style.left, '0%');
-  assert.equal(faceEl.style.width, '20%');
+  workspace.selectedVideoEffectIds.add(item.id);
+  const face = workspace.getTimelineClipView(item);
+  const blob = workspace.getTimelineClipView({
+    ...item,
+    id: 'color-clip',
+    type: 'blob',
+  });
+  assert.equal(face.type, 'face');
+  assert.equal(face.top, 'calc(4 * 100% / 6)');
+  assert.equal(blob.type, 'blob');
+  assert.equal(blob.top, 'calc(3 * 100% / 6)');
+  assert.equal(face.selected, true);
+  assert.equal(blob.selected, false);
+  assert.equal(face.left, '20%');
+  assert.equal(face.width, '20%');
+  const ruler = new TimelineView().getRulerPresentation(10, 720);
+  assert.equal(ruler.width, '720px');
+  assert.equal(ruler.ticks[0].left, '0%');
+  assert.equal(ruler.ticks.at(-1).left, '100%');
 }
 
 function checkTimelineMarkerIntervalsForInsertion() {

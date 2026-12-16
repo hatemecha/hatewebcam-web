@@ -1,4 +1,3 @@
-import { TIMELINE_EFFECT_META } from '../constants.ts';
 import type { readAppDom } from '../dom.ts';
 import { showStatus } from '../feedback.ts';
 import { clamp } from '../webcam-settings.ts';
@@ -20,12 +19,13 @@ type InteractionWorkspace = Pick<
   | 'toggleVideoEffectSelection'
   | 'selectedVideoEffectIds'
   | 'selectedVideoEffectId'
-  | 'getTimelineItemElements'
+  | 'publishTimelineSelection'
+  | 'setTimelineDragging'
   | 'updateVideoEffectInspector'
   | 'setInspectorTab'
   | 'resolveTimelineClipTimes'
   | 'publishClip'
-  | 'positionTimelineRowElement'
+  | 'previewTimelineClip'
   | 'cancelInteraction'
 >;
 
@@ -209,11 +209,7 @@ export class TimelineInteraction {
     this.bindDrag(move, end);
   }
 
-  beginTimelineDrag(
-    event: PointerEvent,
-    item: TimelineItem,
-    element: HTMLElement,
-  ) {
+  beginTimelineDrag(event: PointerEvent, item: TimelineItem) {
     if (
       !this.editor.source?.file ||
       this.editor.exportSession?.active ||
@@ -237,12 +233,7 @@ export class TimelineInteraction {
     }
     this.workspace.selectedVideoEffectId = item.id;
 
-    this.workspace.getTimelineItemElements().forEach((candidate) => {
-      candidate.classList.toggle(
-        'is-selected',
-        this.workspace.selectedVideoEffectIds.has(candidate.dataset.id ?? ''),
-      );
-    });
+    this.workspace.publishTimelineSelection();
     this.workspace.updateVideoEffectInspector();
     this.workspace.setInspectorTab('effect');
     const bounds = this.workspace.getTimelineTrackAreaBounds();
@@ -259,7 +250,7 @@ export class TimelineInteraction {
     let edge: 'move' | 'start' | 'end' = 'move';
     if (handleStart) edge = 'start';
     else if (handleEnd) edge = 'end';
-    element.classList.add('is-dragging');
+    this.workspace.setTimelineDragging(item.id);
     let previewStart = item.startTime;
     let previewEnd = item.endTime;
 
@@ -286,16 +277,10 @@ export class TimelineInteraction {
       previewStart = startTime;
       previewEnd = endTime;
       this.workspace.publishClip(item, previewStart, previewEnd);
-      this.workspace.positionTimelineRowElement(
-        element,
-        startTime,
-        endTime,
-        TIMELINE_EFFECT_META[item.type as keyof typeof TIMELINE_EFFECT_META]
-          ?.row || 1,
-      );
+      this.workspace.previewTimelineClip(item, startTime, endTime);
     };
     const end = () => {
-      element.classList.remove('is-dragging');
+      this.workspace.setTimelineDragging(null);
       try {
         const startTime = Number(previewStart.toFixed(2));
         const endTime = Number(previewEnd.toFixed(2));

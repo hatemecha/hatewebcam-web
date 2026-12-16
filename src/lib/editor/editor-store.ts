@@ -26,6 +26,7 @@ type EditorActions = Pick<
   | 'deleteSelectedVideoEffect'
   | 'openTrack'
   | 'addPaletteClip'
+  | 'beginClipDrag'
 >;
 
 const actions = writable<EditorActions | null>(null);

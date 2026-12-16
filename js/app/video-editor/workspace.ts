@@ -4,6 +4,11 @@ import {
   type InspectorTab,
   type SourceMode,
 } from '../../../src/lib/editor/editor-state.ts';
+import {
+  getTimelinePresentation,
+  updateTimelinePresentation,
+  type TimelineClipView,
+} from '../../../src/lib/editor/timeline-presentation.ts';
 import { translateCurrent } from '../../../src/lib/i18n/translate.ts';
 import type { TimelineSnapshot } from '../../editor/editor-history.ts';
 import { isVisualFxClipType } from '../../editor/timeline-clip-types.ts';
@@ -123,7 +128,7 @@ export class EditorWorkspace {
   dispose() {
     this.lifetime.abort();
     this.cancelInteraction();
-    this.clearTimelineItemElements();
+    this.clearTimelinePresentation();
     this.removeTimelineDragGhost();
   }
 
@@ -427,56 +432,18 @@ export class EditorWorkspace {
       this.dom.videoEl.currentTime || 0,
     );
 
-    const { timelineMarkers } = this.dom;
-    if (timelineMarkers) {
-      timelineMarkers.innerHTML = '';
-      (this.editor.timeline.markers || []).forEach((marker) => {
-        const markerEl = document.createElement('button');
-        markerEl.type = 'button';
-        markerEl.className = 'timeline-marker';
-        markerEl.dataset.id = marker.id;
-        markerEl.dataset.kind = marker.kind || 'manual';
-        markerEl.dataset.source = marker.source || 'user';
-        markerEl.style.left = percent(marker.time);
-        markerEl.title = `${marker.label || 'Marcador'} ${formatDurationDetailed(marker.time)}`;
-        markerEl.setAttribute('aria-label', markerEl.title);
-        markerEl.addEventListener('click', (event) => {
-          event.stopPropagation();
-          this.editor.transport.seek(marker.time);
-        });
-        timelineMarkers.appendChild(markerEl);
-      });
-    }
-
-    this.clearTimelineItemElements();
-    this.editor.timeline.items.forEach((item) => {
-      const meta = effectMeta(item.type) || {
-        trackLabel: item.type,
-        row: 1,
-      };
-      const el = document.createElement('div');
-      const selectedIds = this.selectedVideoEffectIds || new Set();
-      el.className = `timeline-item${item.id === this.selectedVideoEffectId || selectedIds.has(item.id) ? ' is-selected' : ''}`;
-      el.dataset.id = item.id;
-      el.dataset.type = item.type;
-      const label = isVisualFxClipType(item.type)
-        ? visualEffectLabel(item.config.system)
-        : meta.trackLabel;
-      el.innerHTML = `
-        <span class="timeline-item-handle start" aria-hidden="true"></span>
-        <span class="timeline-item-label">${label}</span>
-        <span class="timeline-item-handle end" aria-hidden="true"></span>
-      `;
-      this.appendTimelineClip(el, item.type);
-      this.positionTimelineRowElement(
-        el,
-        item.startTime,
-        item.endTime,
-        meta.row,
-      );
-      el.addEventListener('pointerdown', (event) =>
-        this.interaction.beginTimelineDrag(event, item, el),
-      );
+    updateTimelinePresentation({
+      markers: this.editor.timeline.markers.map((marker) => ({
+        id: marker.id,
+        time: marker.time,
+        kind: marker.kind || 'manual',
+        source: marker.source || 'user',
+        left: percent(marker.time),
+        title: `${marker.label || 'Marcador'} ${formatDurationDetailed(marker.time)}`,
+      })),
+      clips: this.editor.timeline.items.map((item) =>
+        this.getTimelineClipView(item),
+      ),
     });
     this.renderTimelineRuler();
     this.updateEffectTrackHighlight();
@@ -1360,48 +1327,13 @@ export class EditorWorkspace {
     if (!this.dom.timelineTimeRuler || !this.dom.timelineTrackArea) return;
     const duration = Math.max(0.001, this.editor.timeline.duration);
     const width = this.dom.timelineTrackArea.offsetWidth;
-    this.editor.timelineView.renderRuler({
-      ruler: this.dom.timelineTimeRuler,
-      duration,
-      width,
+    updateTimelinePresentation({
+      ruler: this.editor.timelineView.getRulerPresentation(duration, width),
     });
-  }
-
-  positionTimelineElement(
-    el: HTMLElement,
-    startTime: number,
-    endTime: number | null = null,
-  ) {
-    const duration = Math.max(0.001, this.editor.timeline.duration);
-    const left = (startTime / duration) * 100;
-    el.style.left = `${clamp(left, 0, 100)}%`;
-    if (endTime != null) {
-      el.style.width = `${clamp(((endTime - startTime) / duration) * 100, 0, 100)}%`;
-    }
   }
 
   getTimelineTrackCount() {
     return TIMELINE_TRACK_COUNT;
-  }
-
-  getTimelineItemElements() {
-    return this.dom.timelineTrackArea
-      ? this.dom.timelineTrackArea.querySelectorAll<HTMLElement>(
-          '.timeline-item',
-        )
-      : [];
-  }
-
-  clearTimelineItemElements() {
-    this.getTimelineItemElements().forEach((el) => el.remove());
-    if (this.dom.timelineItems) this.dom.timelineItems.innerHTML = '';
-  }
-
-  appendTimelineClip(el: HTMLElement, type: string) {
-    const track = this.dom.timelineTrackArea?.querySelector(
-      `.timeline-track-effects[data-track="${type}"]`,
-    );
-    (track || this.dom.timelineItems)?.appendChild(el);
   }
 
   getTimelineRowStyle(rowIndex: number) {
@@ -1412,21 +1344,68 @@ export class EditorWorkspace {
     };
   }
 
-  positionTimelineRowElement(
-    el: HTMLElement,
+  getTimelineClipView(item: TimelineItem): TimelineClipView {
+    const meta = effectMeta(item.type) || {
+      trackLabel: item.type,
+      row: 1,
+    };
+    const duration = Math.max(0.001, this.editor.timeline.duration);
+    const percent = (time: number) =>
+      `${clamp((time / duration) * 100, 0, 100)}%`;
+    return {
+      id: item.id,
+      type: item.type,
+      label: isVisualFxClipType(item.type)
+        ? visualEffectLabel(item.config.system)
+        : meta.trackLabel,
+      selected:
+        item.id === this.selectedVideoEffectId ||
+        this.selectedVideoEffectIds.has(item.id),
+      left: percent(item.startTime),
+      width: percent(item.endTime - item.startTime),
+      ...this.getTimelineRowStyle(meta.row),
+    };
+  }
+
+  beginClipDrag(event: PointerEvent, id: string): void {
+    const item = this.editor.timeline.items.find((entry) => entry.id === id);
+    if (item) this.interaction.beginTimelineDrag(event, item);
+  }
+
+  publishTimelineSelection(): void {
+    updateTimelinePresentation({
+      clips: getTimelinePresentation().clips.map((clip) => ({
+        ...clip,
+        selected: this.selectedVideoEffectIds.has(clip.id),
+      })),
+    });
+  }
+
+  setTimelineDragging(id: string | null): void {
+    updateTimelinePresentation({ draggingId: id });
+  }
+
+  previewTimelineClip(
+    item: TimelineItem,
     startTime: number,
-    endTime: number | null,
-    rowIndex: number,
-  ) {
-    this.positionTimelineElement(el, startTime, endTime);
-    if (el.closest?.('.timeline-track-effects')) {
-      el.style.top = '';
-      el.style.height = '';
-      return;
-    }
-    const rowStyle = this.getTimelineRowStyle(rowIndex);
-    el.style.top = rowStyle.top;
-    el.style.height = rowStyle.height;
+    endTime: number,
+  ): void {
+    updateTimelinePresentation({
+      clips: getTimelinePresentation().clips.map((clip) =>
+        clip.id === item.id
+          ? this.getTimelineClipView({ ...item, startTime, endTime })
+          : clip,
+      ),
+    });
+  }
+
+  clearTimelinePresentation(): void {
+    updateTimelinePresentation({
+      clips: [],
+      markers: [],
+      ruler: { width: null, ticks: [] },
+      draggingId: null,
+    });
   }
 
   toggleTimelineMarkerAtPlayhead() {
@@ -1701,9 +1680,7 @@ export class EditorWorkspace {
     this.removeTimelineDragGhost();
     this.clearTimelineDropTargets();
     this.dom.timelineSelection?.classList.remove('is-active');
-    this.dom.timelineTrackArea
-      ?.querySelectorAll('.is-dragging')
-      .forEach((element) => element.classList.remove('is-dragging'));
+    this.setTimelineDragging(null);
     if (gestureInProgress && this.editor.source.file) {
       this.renderVideoTimeline();
       this.updateVideoEffectInspector();
@@ -1746,7 +1723,7 @@ export class EditorWorkspace {
       targetTrack: null,
     });
     this.resetSelection();
-    this.clearTimelineItemElements();
+    this.clearTimelinePresentation();
   }
 
   refreshLocale(): void {

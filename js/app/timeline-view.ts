@@ -1,3 +1,5 @@
+import type { TimelineRulerView } from '../../src/lib/editor/timeline-presentation.ts';
+
 const TICK_STEPS = Object.freeze([
   0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600,
 ]);
@@ -5,12 +7,6 @@ const TICK_STEPS = Object.freeze([
 export interface TimelineViewOptions {
   formatTime?: (seconds: number) => string;
   documentRef?: Document;
-}
-
-export interface RenderRulerOptions {
-  ruler: HTMLElement | null;
-  duration: number;
-  width: number;
 }
 
 export function calculateTimelineTickInterval(
@@ -53,27 +49,20 @@ export class TimelineView {
       .padStart(decimals + 3, '0')}`;
   }
 
-  renderRuler({ ruler, duration, width }: RenderRulerOptions): void {
-    if (!ruler) return;
+  getRulerPresentation(duration: number, width: number): TimelineRulerView {
     const safeDuration = Math.max(0.001, Number(duration) || 0.001);
     const safeWidth = Math.max(1, Number(width) || 1);
     const interval = calculateTimelineTickInterval(safeDuration, safeWidth);
-    ruler.style.width = `${safeWidth}px`;
-    ruler.innerHTML = '';
+    const ticks: TimelineRulerView['ticks'] = [];
     for (let time = 0; time <= safeDuration + 0.001; time += interval) {
-      const left = `${Math.min(100, (time / safeDuration) * 100)}%`;
-      const tick = this.document.createElement('div');
-      tick.className = 'timeline-time-tick';
-      tick.style.left = left;
-      ruler.appendChild(tick);
-
-      const label = this.document.createElement('div');
-      label.className = 'timeline-time-label';
-      if (time + interval > safeDuration) label.classList.add('is-end');
-      label.style.left = left;
-      label.textContent = this.formatRulerLabel(time, interval);
-      ruler.appendChild(label);
+      ticks.push({
+        time,
+        left: `${Math.min(100, (time / safeDuration) * 100)}%`,
+        label: this.formatRulerLabel(time, interval),
+        end: time + interval > safeDuration,
+      });
     }
+    return { width: `${safeWidth}px`, ticks };
   }
 
   ensureDragGhost(

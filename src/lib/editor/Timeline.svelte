@@ -1,8 +1,39 @@
 <script lang="ts">
+  import { readable } from 'svelte/store';
+  import {
+    getTimelinePresentation,
+    subscribeTimelinePresentation,
+    type TimelineClipView,
+  } from './timeline-presentation';
   import { m } from '../i18n/text.svelte';
   import { editorActions, editorState } from './editor-store';
   import { transportActions, transportPosition } from './transport-store';
+  const presentation = readable(
+    getTimelinePresentation(),
+    subscribeTimelinePresentation,
+  );
+  const effectTracks = ['look', 'visual-fx', 'blob', 'face', 'blink'];
 </script>
+
+{#snippet clip(item: TimelineClipView, overlay: boolean)}
+  <div
+    class="timeline-item"
+    class:is-selected={item.selected}
+    class:is-dragging={$presentation.draggingId === item.id}
+    data-id={item.id}
+    data-type={item.type}
+    style:left={item.left}
+    style:width={item.width}
+    style:top={overlay ? item.top : undefined}
+    style:height={overlay ? item.height : undefined}
+    role="presentation"
+    onpointerdown={(event) => $editorActions?.beginClipDrag(event, item.id)}
+  >
+    <span class="timeline-item-handle start" aria-hidden="true"></span>
+    <span class="timeline-item-label">{item.label}</span>
+    <span class="timeline-item-handle end" aria-hidden="true"></span>
+  </div>
+{/snippet}
 
 <div class="timeline-viewport" id="timelineViewport">
   <div class="timeline-scroll" id="timelineScroll">
@@ -10,7 +41,19 @@
       class="timeline-time-ruler"
       id="timelineTimeRuler"
       aria-hidden="true"
-    ></div>
+      style:width={$presentation.ruler.width ?? undefined}
+    >
+      {#each $presentation.ruler.ticks as tick (tick.time)}
+        <div class="timeline-time-tick" style:left={tick.left}></div>
+        <div
+          class="timeline-time-label"
+          class:is-end={tick.end}
+          style:left={tick.left}
+        >
+          {tick.label}
+        </div>
+      {/each}
+    </div>
     <div
       class="timeline-tracks"
       id="videoTimeline"
@@ -144,31 +187,17 @@
             aria-label={m('Fin del video')}
           ></button>
         </div>
-        <div
-          class="timeline-track timeline-track-effects"
-          data-track="look"
-          class:is-target-track={$editorState.targetTrack === 'look'}
-        ></div>
-        <div
-          class="timeline-track timeline-track-effects"
-          data-track="visual-fx"
-          class:is-target-track={$editorState.targetTrack === 'visual-fx'}
-        ></div>
-        <div
-          class="timeline-track timeline-track-effects"
-          data-track="blob"
-          class:is-target-track={$editorState.targetTrack === 'blob'}
-        ></div>
-        <div
-          class="timeline-track timeline-track-effects"
-          data-track="face"
-          class:is-target-track={$editorState.targetTrack === 'face'}
-        ></div>
-        <div
-          class="timeline-track timeline-track-effects"
-          data-track="blink"
-          class:is-target-track={$editorState.targetTrack === 'blink'}
-        ></div>
+        {#each effectTracks as track (track)}
+          <div
+            class="timeline-track timeline-track-effects"
+            data-track={track}
+            class:is-target-track={$editorState.targetTrack === track}
+          >
+            {#each $presentation.clips.filter((item) => item.type === track) as item (item.id)}
+              {@render clip(item, false)}
+            {/each}
+          </div>
+        {/each}
         <div class="timeline-playhead" id="timelinePlayhead">
           <button
             type="button"
@@ -179,8 +208,29 @@
         </div>
         <div class="timeline-cut-guide" id="timelineCutGuide"></div>
         <div class="timeline-selection" id="timelineSelection"></div>
-        <div class="timeline-markers" id="timelineMarkers"></div>
-        <div class="timeline-items" id="timelineItems"></div>
+        <div class="timeline-markers" id="timelineMarkers">
+          {#each $presentation.markers as marker (marker.id)}
+            <button
+              type="button"
+              class="timeline-marker"
+              data-id={marker.id}
+              data-kind={marker.kind}
+              data-source={marker.source}
+              style:left={marker.left}
+              title={marker.title}
+              aria-label={marker.title}
+              onclick={(event) => {
+                event.stopPropagation();
+                $transportActions?.seek(marker.time);
+              }}
+            ></button>
+          {/each}
+        </div>
+        <div class="timeline-items" id="timelineItems">
+          {#each $presentation.clips.filter((item) => !effectTracks.includes(item.type)) as item (item.id)}
+            {@render clip(item, true)}
+          {/each}
+        </div>
       </div>
     </div>
   </div>
