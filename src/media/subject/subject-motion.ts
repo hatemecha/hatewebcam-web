@@ -99,7 +99,7 @@ export function computeBoundingBox(
   };
 }
 
-export function smoothLandmarks(
+function smoothLandmarks(
   current: PoseLandmark[] | null | undefined,
   previous: PoseLandmark[] | null | undefined,
   alpha = 0.35,

@@ -95,13 +95,6 @@ export function getStrongestMotionRegion(
   return best;
 }
 
-export function getJointMotion(
-  regions: MotionRegions | null | undefined,
-  name: string,
-) {
-  return regions?.[name] || null;
-}
-
 export function getMotionAt(
   regions: MotionRegions | null | undefined,
   nx: number,
@@ -130,15 +123,6 @@ export function getMotionAt(
     }
   });
   return best;
-}
-
-export function sampleInfluence(
-  regions: MotionRegions | null | undefined,
-  nx: number,
-  ny: number,
-) {
-  const motion = getMotionAt(regions, nx, ny);
-  return motion.speed;
 }
 
 export { REGION_DEFS };

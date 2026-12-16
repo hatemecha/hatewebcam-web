@@ -158,10 +158,6 @@ export function subscribeWebcamPanelState(
   return () => listeners.delete(listener);
 }
 
-export function resetWebcamPanelState(): void {
-  replaceWebcamPanelState(initialState);
-}
-
 export interface DetectorExtraInput {
   sourceMode: WebcamSourceMode;
   blobOn: boolean;

@@ -83,7 +83,6 @@ export const DEFAULT_IMAGE_SETTINGS: ImageSettings = {
   performanceMode: 'normal',
 };
 export const DEFAULT_CAMERA_FPS = 30;
-export const DEFAULT_PREVIEW_QUALITY = 'balanced';
 export const PERFORMANCE_MODE_PRESETS = Object.freeze({
   auto: Object.freeze({
     label: 'Automático',
@@ -120,7 +119,6 @@ export function normalizePerformanceMode(value: unknown): PerformanceMode {
     ? (value as PerformanceMode)
     : 'normal';
 }
-export const MEDIAPIPE_FACE_MESH_VERSION = '0.4.1633559619';
 export const MEDIAPIPE_FACE_MESH_BASE_URL = 'vendor/mediapipe/face_mesh';
 export const MEDIAPIPE_FACE_MESH_SRC = `${MEDIAPIPE_FACE_MESH_BASE_URL}/face_mesh.js`;
 export const MEDIAPIPE_CONSOLE_NOISE_PATTERNS = [
@@ -130,7 +128,7 @@ export const MEDIAPIPE_CONSOLE_NOISE_PATTERNS = [
   'OpenGL error checking is disabled',
   'GL version: 3.0 (OpenGL ES 3.0',
 ];
-export const DETECTOR_DEFAULT_BOX_COLOR = '#ff2222';
+const DETECTOR_DEFAULT_BOX_COLOR = '#ff2222';
 export const DEFAULT_QUICK_DETECTOR_SETTINGS = {
   blobBoxColor: DETECTOR_DEFAULT_BOX_COLOR,
   faceBoxColor: DETECTOR_DEFAULT_BOX_COLOR,
@@ -157,10 +155,5 @@ export const ADJUST_CONTEXT_VIDEO_HELP = {
   blink:
     'Ajustá sensibilidad del detector. Se activa solo dentro del clip OJOS en la timeline.',
 };
-export const MEDIAPIPE_TASKS_VISION_VERSION = '0.10.18';
-export const MEDIAPIPE_POSE_LANDMARKER_MODEL =
-  'vendor/mediapipe/pose_landmarker/pose_landmarker_lite.task';
-export const MEDIAPIPE_TASKS_VISION_WASM_BASE =
-  'vendor/mediapipe/tasks-vision/wasm';
 export const STORAGE_KEY = 'hatewebcam_config';
 export const PROFILES_KEY = 'hatewebcam_profiles';

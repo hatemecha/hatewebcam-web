@@ -50,20 +50,6 @@ export function getVideoDrawMetrics({
 
 export type VideoDrawMetrics = ReturnType<typeof getVideoDrawMetrics>;
 
-export function mapNormToOriented(
-  normX: number,
-  normY: number,
-  metrics: VideoDrawMetrics,
-) {
-  const x = metrics.flipH ? 1 - normX : normX;
-  const y = metrics.flipV ? 1 - normY : normY;
-  const rot = ((metrics.effectiveRotation % 360) + 360) % 360;
-  if (rot === 90) return { x: 1 - y, y: x };
-  if (rot === 180) return { x: 1 - x, y: 1 - y };
-  if (rot === 270) return { x: y, y: 1 - x };
-  return { x, y };
-}
-
 export function mapNormToCanvas(
   normX: number,
   normY: number,

@@ -61,6 +61,7 @@ import {
   updateEditorUiState,
 } from '../src/lib/editor/editor-state.ts';
 import { SettingsStore } from '../src/app/settings-store.ts';
+import { initializeWebcam } from '../src/app/init.ts';
 import { loadWebcamSettings } from '../src/domain/webcam-settings.ts';
 import { Detectors } from '../src/media/detectors.ts';
 import { WebcamCamera } from '../src/app/webcam-camera.ts';
@@ -3624,5 +3625,55 @@ function checkMessages() {
   }
   assert.deepEqual(missing, []);
 }
+
+async function checkWebcamStartupFailureStartsNoMedia() {
+  const storage = new Map();
+  const calls = [];
+  const preferences = new Proxy({}, { get: () => () => undefined });
+  const startup = (failAt) => ({
+    settingsStore: new SettingsStore({
+      storage: {
+        getItem: (key) => storage.get(key) ?? null,
+        setItem: (key, value) => storage.set(key, value),
+        removeItem: (key) => storage.delete(key),
+      },
+    }),
+    imageSettings: { performanceMode: false },
+    flipH: false,
+    flipV: false,
+    rotation: 0,
+    camera: {
+      preferredDeviceId: null,
+      applyPerformanceMode: async () => {
+        calls.push('performance');
+        if (failAt === 'performance') throw new Error('startup failed');
+      },
+      setCameraState: () => calls.push('camera-state'),
+      toggleCamera: async () => calls.push('toggle-camera'),
+      refreshCameraDevices: async () => calls.push('refresh-devices'),
+    },
+    preferences,
+    capture: { updateCaptureButtons: () => undefined },
+    detectors: { restore: async () => calls.push('restore-detectors') },
+  });
+  await assert.rejects(
+    initializeWebcam(startup('performance')),
+    /startup failed/,
+    'a failed startup step must surface its error',
+  );
+  assert.deepEqual(
+    calls,
+    ['performance'],
+    'no camera or detector work may start after an earlier startup step fails',
+  );
+  calls.length = 0;
+  await initializeWebcam(startup(null));
+  assert.ok(
+    calls.includes('toggle-camera') && calls.includes('restore-detectors'),
+    'a successful startup starts camera and detectors',
+  );
+}
+
+await checkWebcamStartupFailureStartsNoMedia();
 
 console.log('Unit check passed.');

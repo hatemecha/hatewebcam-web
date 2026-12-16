@@ -256,7 +256,7 @@ export function estimateTempoFromSamples(
   };
 }
 
-export function estimateTempoFromAudioBuffer(
+function estimateTempoFromAudioBuffer(
   audioBuffer: AudioBuffer,
   options: TempoOptions = {},
 ) {
@@ -313,7 +313,7 @@ export async function extractMediaAudioSamples(
   }
 }
 
-export async function analyzeAudioTempoWithAudioContext(
+async function analyzeAudioTempoWithAudioContext(
   file: Blob | null,
   options: TempoOptions = {},
 ) {

@@ -1,5 +1,5 @@
 /** Deterministic PRNG for reproducible Visual FX (preview/export parity). */
-export function hashSeed(parts: readonly unknown[]) {
+function hashSeed(parts: readonly unknown[]) {
   const text = parts.map((part) => String(part ?? '')).join('\u001f');
   let hash = 2166136261;
   for (let i = 0; i < text.length; i++) {
@@ -17,12 +17,12 @@ export function createSeededRandom(seed: unknown) {
   };
 }
 
-export function seededRandom(seed: unknown, ...parts: unknown[]) {
+function seededRandom(seed: unknown, ...parts: unknown[]) {
   const rng = createSeededRandom(hashSeed([seed, ...parts]));
   return rng();
 }
 
-export function seededRange(
+function seededRange(
   seed: unknown,
   min: number,
   max: number,

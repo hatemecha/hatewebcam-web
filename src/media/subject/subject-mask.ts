@@ -138,66 +138,6 @@ export function smoothMaskTemporal(
   return new SubjectMask(current.width, current.height, data);
 }
 
-export function packMaskFromMediaPipe(
-  mask: (CanvasImageSource & { width: number; height: number }) | null,
-  targetWidth = 256,
-) {
-  if (!mask) return null;
-  const srcW = mask.width || 0;
-  const srcH = mask.height || 0;
-  if (!srcW || !srcH) return null;
-  const targetH = Math.max(1, Math.round((targetWidth * srcH) / srcW));
-  const canvas = document.createElement('canvas');
-  canvas.width = targetWidth;
-  canvas.height = targetH;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return null;
-  try {
-    ctx.drawImage(mask, 0, 0, targetWidth, targetH);
-  } catch {
-    return null;
-  }
-  const { data } = ctx.getImageData(0, 0, targetWidth, targetH);
-  const out = new Uint8Array(targetWidth * targetH);
-  for (let i = 0; i < out.length; i++) {
-    out[i] = data[i * 4];
-  }
-  return normalizeMaskBuffer(out, targetWidth, targetH);
-}
-
-export function pickRandomMaskPoint(
-  mask: SubjectMask | null,
-  seed: number,
-  clipId: string,
-  index: number,
-  rng?: (
-    seed: number,
-    clipId: string,
-    index: number,
-    attempt: number,
-    axis: 'x' | 'y',
-  ) => number,
-) {
-  if (!mask?.data?.length || !mask.bounds) return null;
-  const random = rng || (() => Math.random());
-  const bounds = mask.bounds;
-  for (let attempt = 0; attempt < 24; attempt++) {
-    const nx =
-      bounds.minX + random(seed, clipId, index, attempt, 'x') * bounds.width;
-    const ny =
-      bounds.minY + random(seed, clipId, index, attempt, 'y') * bounds.height;
-    if (mask.sampleMask(nx, ny) > 0.45) {
-      return { x: nx, y: ny };
-    }
-  }
-  return mask.bounds
-    ? {
-        x: (bounds.minX + bounds.maxX) * 0.5,
-        y: (bounds.minY + bounds.maxY) * 0.5,
-      }
-    : null;
-}
-
 function dilateMask(
   data: Uint8Array,
   width: number,

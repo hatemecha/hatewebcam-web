@@ -26,9 +26,3 @@ export function subscribePreviewMetrics(
   listener(getPreviewMetrics());
   return () => listeners.delete(listener);
 }
-
-export function resetPreviewMetrics(): void {
-  metrics = { resolution: '-', fps: '-' };
-  const snapshot = getPreviewMetrics();
-  for (const listener of listeners) listener(snapshot);
-}

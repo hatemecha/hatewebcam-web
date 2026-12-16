@@ -16,8 +16,7 @@ function detectEnabled() {
   return false;
 }
 
-export const PERF_DEV_ENABLED =
-  typeof window !== 'undefined' && detectEnabled();
+const PERF_DEV_ENABLED = typeof window !== 'undefined' && detectEnabled();
 
 interface MetricSummary {
   median: number;

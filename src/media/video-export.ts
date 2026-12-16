@@ -184,24 +184,24 @@ export function getWebmMuxerCodec(codec: unknown) {
       : null;
 }
 
-export function normalizeEditorExportFormat(value: unknown): RequestedFormat {
+function normalizeEditorExportFormat(value: unknown): RequestedFormat {
   const format = String(value || 'auto').toLowerCase();
   return format === 'mp4' || format === 'webm' ? format : 'auto';
 }
 
-export function normalizeEditorExportMode(value: unknown): ExportMode {
+function normalizeEditorExportMode(value: unknown): ExportMode {
   const mode = String(value || 'full').toLowerCase();
   return mode === 'effects-chroma' ? mode : 'full';
 }
 
-export function normalizeEditorExportPreset(value: unknown): ExportPreset {
+function normalizeEditorExportPreset(value: unknown): ExportPreset {
   const preset = String(value || 'balanced').toLowerCase();
   return Object.hasOwn(EXPORT_PRESET_PROFILES, preset)
     ? (preset as ExportPreset)
     : 'balanced';
 }
 
-export function getEditorExportPresetProfile(value: unknown) {
+function getEditorExportPresetProfile(value: unknown) {
   const preset = normalizeEditorExportPreset(value);
   return { preset, ...EXPORT_PRESET_PROFILES[preset] };
 }
@@ -210,7 +210,7 @@ export function getEditorChromaColor(value: unknown) {
   return value === 'blue' ? CHROMA_COLORS.blue : CHROMA_COLORS.green;
 }
 
-export function normalizeAudioCodec(codec: unknown) {
+function normalizeAudioCodec(codec: unknown) {
   const normalized = String(codec || '').toLowerCase();
   if (!normalized) return '';
   if (normalized === 'aac' || normalized.startsWith('mp4a.40')) return 'aac';
@@ -235,11 +235,11 @@ export function canCopyAudioCodecToFormat(codec: unknown, format: unknown) {
   return false;
 }
 
-export function getEditorExportMimeType(format: unknown) {
+function getEditorExportMimeType(format: unknown) {
   return format === 'mp4' ? 'video/mp4' : 'video/webm';
 }
 
-export function getEditorExportExtension(format: unknown) {
+function getEditorExportExtension(format: unknown) {
   return format === 'mp4' ? 'mp4' : 'webm';
 }
 
@@ -535,7 +535,7 @@ export function calculateExportBitrate(
   );
 }
 
-export function calculateExportDimensions({
+function calculateExportDimensions({
   width = 1,
   height = 1,
   preset = 'balanced',
@@ -553,7 +553,7 @@ export function calculateExportDimensions({
   };
 }
 
-export function classifyExportMemoryRisk({
+function classifyExportMemoryRisk({
   estimatedBytes = 0,
   totalFrames = 0,
   width = 1,

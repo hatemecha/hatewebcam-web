@@ -13,10 +13,7 @@ import { clamp } from '../../domain/webcam-settings.ts';
 
 import type { EditorWorkspace } from './workspace.ts';
 
-export function getTimelineRowFromClientY(
-  ws: EditorWorkspace,
-  clientY: number,
-) {
+function getTimelineRowFromClientY(ws: EditorWorkspace, clientY: number) {
   if (!ws.dom.timelineTrackArea) return null;
   const bounds = ws.dom.timelineTrackArea.getBoundingClientRect();
   if (clientY < bounds.top || clientY > bounds.bottom) return null;
@@ -38,10 +35,7 @@ export function clearTimelineDropTargets(ws: EditorWorkspace) {
     });
 }
 
-export function setTimelineDropTarget(
-  ws: EditorWorkspace,
-  type: string | null,
-) {
+function setTimelineDropTarget(ws: EditorWorkspace, type: string | null) {
   clearTimelineDropTargets(ws);
   if (!type || !ws.dom.videoTimelineEl) return;
   const track = ws.dom.videoTimelineEl.querySelector(
@@ -50,7 +44,7 @@ export function setTimelineDropTarget(
   track?.classList.add('is-drop-target');
 }
 
-export function updateTimelineDragGhost(
+function updateTimelineDragGhost(
   ws: EditorWorkspace,
   clientX: number,
   clientY: number,
