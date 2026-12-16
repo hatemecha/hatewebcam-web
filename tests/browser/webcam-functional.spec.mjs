@@ -84,6 +84,16 @@ test('retry starts the camera after a transient error', async ({ page }) => {
     'La cámara está ocupada',
   );
   await page.locator('#btnCameraStateAction').click();
+  await page.waitForTimeout(700);
+  console.log(
+    'RETRY_DEBUG',
+    await page.evaluate(() => ({
+      log: window.__webkitFakeCameraLog,
+      title: document.querySelector('#cameraStateTitle')?.textContent,
+      placeholder: document.querySelector('#previewPlaceholder')?.className,
+      gUM: navigator.mediaDevices.getUserMedia.toString().slice(0, 160),
+    })),
+  );
   await waitForCamera(page);
 });
 
@@ -324,7 +334,8 @@ test('detectors expose visible public summaries and primary ARIA states', async 
     'aria-pressed',
     'true',
   );
-  await page.keyboard.press('Tab');
+  const tabKey = test.info().project.name === 'webkit' ? 'Alt+Tab' : 'Tab';
+  await page.keyboard.press(tabKey);
   await expect(page.locator(':focus')).toBeVisible();
 });
 

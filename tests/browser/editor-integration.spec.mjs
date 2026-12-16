@@ -121,6 +121,15 @@ test('leaving the editor cancels the source probe and revokes its URL', async ({
     .poll(() => page.evaluate(() => window.probingVideoUrl))
     .toMatch(/^blob:/);
   await page.getByRole('tab', { name: /webcam/i }).click();
+  await page.waitForTimeout(700);
+  console.log(
+    'LEAVING_DEBUG',
+    await page.evaluate(() => ({
+      log: window.__webkitFakeCameraLog,
+      title: document.querySelector('#cameraStateTitle')?.textContent,
+      placeholder: document.querySelector('#previewPlaceholder')?.className,
+    })),
+  );
   await expect(page.locator('#btnTakePhoto')).toBeEnabled();
   expect(
     await page.evaluate(

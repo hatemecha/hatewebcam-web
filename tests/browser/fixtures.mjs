@@ -83,6 +83,7 @@ const installWebkitFakeCamera = () => {
 
     const stop = track.stop.bind(track);
     track.stop = () => {
+      window.__webkitFakeCameraLog?.push('stop');
       clearInterval(timer);
       stop();
       canvas.remove();
@@ -98,7 +99,19 @@ const installWebkitFakeCamera = () => {
       groupId: 'fake-camera-group',
     },
   ];
-  mediaDevices.getUserMedia = async (constraints) => makeStream(constraints);
+  const log = [];
+  Object.defineProperty(window, '__webkitFakeCameraLog', { value: log });
+  mediaDevices.getUserMedia = async (constraints) => {
+    log.push('getUserMedia');
+    try {
+      const stream = makeStream(constraints);
+      log.push('resolved');
+      return stream;
+    } catch (error) {
+      log.push(`error:${error?.name || String(error)}`);
+      throw error;
+    }
+  };
 };
 
 export async function installWebkitCamera(target) {
