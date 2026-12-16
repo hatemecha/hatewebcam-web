@@ -85,15 +85,18 @@ export function removeTimelineDragGhost(ws: EditorWorkspace) {
   ws.timelineDragGhost = null;
 }
 
-export function finishPaletteDrag(ws: EditorWorkspace, event: PointerEvent) {
-  if (!ws.paletteDragState) return;
-  const chip = ws.paletteDragState.chip;
+export function finishPaletteDrag(
+  ws: EditorWorkspace,
+  event: PointerEvent,
+  commit = true,
+) {
+  const drag = ws.paletteDragState;
+  if (!drag || drag.pointerId !== event.pointerId) return;
+  ws.paletteDragState = null;
+  const { chip, type, moved } = drag;
   chip?.classList.remove('is-dragging');
   if (chip?.hasPointerCapture?.(event.pointerId))
     chip.releasePointerCapture(event.pointerId);
-  const type = ws.paletteDragState.type;
-  const moved = ws.paletteDragState.moved;
-  ws.paletteDragState = null;
   removeTimelineDragGhost(ws);
   clearTimelineDropTargets(ws);
   ws.updateEffectTrackHighlight();
@@ -103,7 +106,7 @@ export function finishPaletteDrag(ws: EditorWorkspace, event: PointerEvent) {
       ws.suppressPaletteClick = false;
     }, 0);
   }
-  if (!moved || !ws.editor.source?.file) return;
+  if (!commit || !moved || !ws.editor.source?.file) return;
   if (!getTimelineRowFromClientY(ws, event.clientY)) {
     showStatus(
       editorStatusChannel,
@@ -126,6 +129,7 @@ export function bindTimelinePaletteDrag(ws: EditorWorkspace) {
         'pointerdown',
         (event) => {
           if (
+            ws.paletteDragState ||
             !ws.editor.source?.file ||
             ws.editor.exportSession?.active ||
             event.button !== 0 ||
@@ -136,7 +140,12 @@ export function bindTimelinePaletteDrag(ws: EditorWorkspace) {
           const type = chip.dataset.effectType;
           const meta = effectMeta(type);
           if (!type || !meta) return;
-          ws.paletteDragState = { type, chip, moved: false };
+          ws.paletteDragState = {
+            type,
+            chip,
+            pointerId: event.pointerId,
+            moved: false,
+          };
           chip.classList.add('is-dragging');
           chip.setPointerCapture(event.pointerId);
           updateTimelineDragGhost(
@@ -153,7 +162,12 @@ export function bindTimelinePaletteDrag(ws: EditorWorkspace) {
       chip.addEventListener(
         'pointermove',
         (event) => {
-          if (!ws.paletteDragState || ws.paletteDragState.chip !== chip) return;
+          if (
+            !ws.paletteDragState ||
+            ws.paletteDragState.chip !== chip ||
+            ws.paletteDragState.pointerId !== event.pointerId
+          )
+            return;
           ws.paletteDragState.moved = true;
           updateTimelineDragGhost(
             ws,
@@ -177,10 +191,13 @@ export function bindTimelinePaletteDrag(ws: EditorWorkspace) {
       );
       chip.addEventListener(
         'pointercancel',
-        (event: PointerEvent) => finishPaletteDrag(ws, event),
-        {
-          signal,
-        },
+        (event: PointerEvent) => finishPaletteDrag(ws, event, false),
+        { signal },
+      );
+      chip.addEventListener(
+        'lostpointercapture',
+        (event: PointerEvent) => finishPaletteDrag(ws, event, false),
+        { signal },
       );
       chip.addEventListener('dragstart', (event) => event.preventDefault(), {
         signal,

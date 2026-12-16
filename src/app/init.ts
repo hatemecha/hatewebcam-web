@@ -38,7 +38,11 @@ interface WebcamStartup {
   detectors: Pick<Detectors, 'restore'>;
 }
 
-export async function initializeWebcam(app: WebcamStartup) {
+export async function initializeWebcam(
+  app: WebcamStartup,
+  signal?: AbortSignal,
+) {
+  signal?.throwIfAborted();
   const cfg = loadWebcamSettings(app.settingsStore);
   app.flipH = cfg.flipH === true;
 
@@ -60,6 +64,7 @@ export async function initializeWebcam(app: WebcamStartup) {
     notify: false,
     save: false,
   });
+  signal?.throwIfAborted();
   app.preferences.updateImageControlsUI();
   app.camera.preferredDeviceId =
     typeof cfg.deviceId === 'string' && cfg.deviceId ? cfg.deviceId : null;

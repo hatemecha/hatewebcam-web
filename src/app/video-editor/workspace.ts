@@ -105,6 +105,7 @@ export class EditorWorkspace {
   paletteDragState: {
     type: string;
     chip: HTMLButtonElement;
+    pointerId: number;
     moved: boolean;
   } | null = null;
   timelineDragGhost: HTMLElement | null = null;
@@ -1042,8 +1043,13 @@ export class EditorWorkspace {
 
   cancelInteraction(): void {
     const gestureInProgress = this.interaction.cancel();
-    this.paletteDragState?.chip.classList.remove('is-dragging');
+    const drag = this.paletteDragState;
     this.paletteDragState = null;
+    if (drag) {
+      drag.chip.classList.remove('is-dragging');
+      if (drag.chip.hasPointerCapture(drag.pointerId))
+        drag.chip.releasePointerCapture(drag.pointerId);
+    }
     removeTimelineDragGhost(this);
     clearTimelineDropTargets(this);
     this.dom.timelineSelection?.classList.remove('is-active');

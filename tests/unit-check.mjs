@@ -2249,7 +2249,12 @@ function checkPaletteDropUsesEffectTypeRow() {
     hideStatus() {},
   };
   const workspace = new EditorWorkspace(app.editor, app, app);
-  workspace.paletteDragState = { type: 'blob', chip, moved: true };
+  workspace.paletteDragState = {
+    type: 'blob',
+    chip,
+    pointerId: 1,
+    moved: true,
+  };
   workspace.updateEffectTrackHighlight = () => {};
   workspace.getTimelineTrackCount = () => 4;
   workspace.getTimelineTime = () => 4;
@@ -2262,6 +2267,22 @@ function checkPaletteDropUsesEffectTypeRow() {
     'blob:4',
     'palette drops must use the dragged effect type, not the row under the pointer',
   );
+  addedType = '';
+  workspace.paletteDragState = {
+    type: 'blob',
+    chip,
+    pointerId: 1,
+    moved: true,
+  };
+  finishPaletteDrag(workspace, { pointerId: 2, clientX: 100, clientY: 80 });
+  assert.ok(workspace.paletteDragState, 'unrelated pointers must be ignored');
+  finishPaletteDrag(
+    workspace,
+    { pointerId: 1, clientX: 100, clientY: 80 },
+    false,
+  );
+  assert.equal(addedType, '', 'cancelled drags must not insert clips');
+  assert.equal(workspace.paletteDragState, null);
 }
 
 async function checkEffectsOnlyExportSkipsBaseRender() {
@@ -3674,6 +3695,19 @@ async function checkWebcamStartupFailureStartsNoMedia() {
     ['performance'],
     'no camera or detector work may start after an earlier startup step fails',
   );
+  calls.length = 0;
+  const controller = new AbortController();
+  const abortedStartup = startup(null);
+  abortedStartup.camera.applyPerformanceMode = async () => {
+    calls.push('performance');
+    controller.abort();
+  };
+  await assert.rejects(
+    initializeWebcam(abortedStartup, controller.signal),
+    { name: 'AbortError' },
+    'aborted startup must not resume after an asynchronous step',
+  );
+  assert.deepEqual(calls, ['performance']);
   calls.length = 0;
   await initializeWebcam(startup(null));
   assert.ok(

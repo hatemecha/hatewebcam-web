@@ -206,6 +206,14 @@ test('an invalid project file reports a recoverable error', async ({
   await expect(page.locator('#videoEditorStatus')).toContainText(
     'El archivo de proyecto no es válido.',
   );
+  await page.locator('#languageSelect').selectOption('en');
+  await expect(page.locator('#videoEditorStatus')).toContainText(
+    'The project file is invalid.',
+  );
+  await page.locator('#languageSelect').selectOption('es');
+  await expect(page.locator('#videoEditorStatus')).toContainText(
+    'El archivo de proyecto no es válido.',
+  );
   await expect(page.locator('#videoTimelineShell')).toBeVisible();
 });
 

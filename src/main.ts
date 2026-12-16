@@ -1,4 +1,3 @@
-import { editorStatusChannel } from './presentation/status-channel.ts';
 import { flushSync, mount, unmount } from 'svelte';
 import App from './App.svelte';
 import BootError from './lib/shell/BootError.svelte';
@@ -11,7 +10,6 @@ import {
   subscribeLocale,
 } from './lib/i18n/locale-state.ts';
 import { updateShellState } from './lib/shell/shell-bridge.ts';
-import { hideStatus } from './presentation/feedback.ts';
 
 initializeI18n();
 let app: WebcamApplication;
@@ -36,6 +34,13 @@ function markAppReady() {
 }
 
 let disposeRoot: (() => Promise<void>) | undefined;
+let disposeApplication: (() => void) | undefined;
+
+function disposeMountedRoot() {
+  const dispose = disposeRoot;
+  disposeRoot = undefined;
+  return dispose?.();
+}
 
 try {
   const projects: AppAdapters['projects'] = {
@@ -288,33 +293,40 @@ try {
   flushSync();
   app = new WebcamApplication();
   const lifecycle = await app.start();
+  disposeApplication = lifecycle.dispose;
+  let unsubscribeLocale: (() => void) | undefined;
+  lifecycle.signal.addEventListener(
+    'abort',
+    () => {
+      appReady = false;
+      pendingActions.length = 0;
+      unsubscribeLocale?.();
+      queueMicrotask(() => void disposeMountedRoot());
+    },
+    { once: true },
+  );
+  lifecycle.signal.throwIfAborted();
   markAppReady();
   const refreshLocalizedUi = () => {
     if (lifecycle.signal.aborted) return;
     app.detectors.updateInfo(true);
     app.editor?.exporter.updateVideoEditorUI();
     app.editor?.workspace.refreshLocale();
-    hideStatus(editorStatusChannel);
     app.preferences.publishWebcamPanel();
     app.capture.updateCaptureButtons();
     app.capture.publishCapturePreview();
     app.capture.publishCaptureChrome();
     updateShellState({ locale: getLocale() });
   };
-  const unsubscribeLocale = subscribeLocale(() => {
+  unsubscribeLocale = subscribeLocale(() => {
     refreshLocalizedUi();
     requestAnimationFrame(refreshLocalizedUi);
   });
-  lifecycle.signal.addEventListener(
-    'abort',
-    () => {
-      unsubscribeLocale();
-      queueMicrotask(() => void disposeRoot?.());
-    },
-    { once: true },
-  );
 } catch (err) {
   console.error(err);
-  await disposeRoot?.();
+  disposeApplication?.();
+  appReady = false;
+  pendingActions.length = 0;
+  await disposeMountedRoot();
   mount(BootError, { target: document.body });
 }

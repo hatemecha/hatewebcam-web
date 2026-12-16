@@ -65,7 +65,8 @@ export class WebcamApplication {
     const lifecycle = bindWebcamEvents(this);
     this.signal = lifecycle.signal;
     try {
-      await initializeWebcam(this);
+      await initializeWebcam(this, lifecycle.signal);
+      lifecycle.signal.throwIfAborted();
       return lifecycle;
     } catch (error) {
       lifecycle.dispose();
