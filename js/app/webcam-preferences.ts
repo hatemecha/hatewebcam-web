@@ -201,10 +201,7 @@ export class WebcamPreferences {
     });
     replaceWebcamPanelState({
       sourceMode: this.host.sourceMode === 'video' ? 'video' : 'camera',
-      contextual:
-        !!this.host.dom.effectsControlsSlot?.classList.contains(
-          'is-contextual',
-        ),
+      contextual: this.host.sourceMode === 'video',
       adjustContext: this.host.editor?.workspace.adjustmentsContext || 'look',
       adjustHelp: this.host.editor?.workspace.adjustHelp || '',
       adjustClipStatus: this.host.editor?.workspace.adjustClipStatusText || '',

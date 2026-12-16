@@ -310,7 +310,7 @@ try {
     'abort',
     () => {
       unsubscribeLocale();
-      void disposeRoot?.();
+      queueMicrotask(() => void disposeRoot?.());
     },
     { once: true },
   );

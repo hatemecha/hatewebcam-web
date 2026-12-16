@@ -54,7 +54,6 @@ export function readAppDom() {
     timelineSplitter: element('#timelineSplitter'),
     inspectorAdjustmentsHost: element('#inspectorAdjustmentsHost'),
     visualFxInspectorHost: element('#visualFxInspectorHost'),
-    effectsControlsSlot: element('#effectsControlsSlot'),
     captureStatus: element('#captureStatus'),
     controlPanel: element('#controlPanel'),
     profileStatus: element('#profileStatus'),

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { AppAdapters } from './lib/app-adapters';
+  import { shellState } from './lib/shell/shell-store';
   import SkipLink from './lib/shell/SkipLink.svelte';
   import AppHeader from './lib/shell/AppHeader.svelte';
   import PreviewPlaceholder from './lib/preview/PreviewPlaceholder.svelte';
@@ -15,19 +16,11 @@
   let { adapters }: { adapters: AppAdapters } = $props();
 </script>
 
-<div
-  id="skipLinkMount"
-  data-i18n-owner="svelte"
-  style="display: contents"
->
+<div id="skipLinkMount" data-i18n-owner="svelte" style="display: contents">
   <SkipLink />
 </div>
 <!-- Header -->
-<header
-  class="header-bar"
-  id="appHeaderMount"
-  data-i18n-owner="svelte"
->
+<header class="header-bar" id="appHeaderMount" data-i18n-owner="svelte">
   <AppHeader adapter={adapters.shell} />
 </header>
 
@@ -77,10 +70,9 @@
       data-i18n-owner="svelte"
       style="display: contents"
     >
-      <VideoEditor projects={adapters.projects} />
+      <VideoEditor projects={adapters.projects} effects={adapters.effects} />
     </div>
   </main>
-
   <!-- Controls -->
   <aside class="control-panel" id="controlPanel">
     <div
@@ -90,20 +82,18 @@
     >
       <CameraSourcePanel adapter={adapters.camera} />
     </div>
-    <div id="effectsControlsSlot" data-i18n-owner="svelte">
-      <EffectsControls adapter={adapters.effects} />
-    </div>
+    {#if $shellState.mode === 'camera'}
+      <div id="effectsControlsSlot" data-i18n-owner="svelte">
+        <EffectsControls adapter={adapters.effects} />
+      </div>
+    {/if}
   </aside>
 </div>
 
 <div id="exportModalTemplateSlot" data-i18n-owner="svelte">
-
   <ExportModal adapter={adapters.exportModal} />
-
 </div>
 
 <div id="captureModalTemplateSlot" data-i18n-owner="svelte">
-
   <CaptureModal adapter={adapters.captureModal} />
-
 </div>

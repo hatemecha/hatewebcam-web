@@ -20,3 +20,10 @@ La migración se entregó en la rama `refactor/svelte-ui-migration`. El punto de
 - Con Playwright 1.61.1, Chromium 149.0.7827.55 y Firefox 151.0 arrancaron, abrieron el editor bajo demanda e importaron el WebM de prueba. Chromium también descargó un WebM válido bajo el subpath y verificó las rutas locales de estilos, Mediabunny, Face Mesh, WASM y los modelos de MediaPipe.
 - WebKit 26.5 en Windows arrancó y abrió el editor bajo demanda. La importación de WebM y H.264 MP4 desde archivo mostró el error de decodificación. El mismo binario leyó el MP4 por HTTP y devolvió `MEDIA_ERR_SRC_NOT_SUPPORTED` para el MP4 servido desde una URL `blob:` en un `<video>` nativo.
 - El workflow `verify` se ejecuta en `refactor/**`. La publicación a Pages queda reservada a pushes a `main`.
+
+## Fase de consolidación (rama dev)
+
+- `index.html` contiene únicamente los metadatos, estilos y la entrada `src/main.ts`. `src/App.svelte` compone la interfaz; los adaptadores tipados conservan los comandos de los servicios multimedia.
+- Los indicadores de rendimiento y detección son hijos de CaptureBar. Los modales y los paneles forman parte del árbol Svelte. El inspector de Visual FX conserva su montaje diferido junto con la sesión del editor.
+- Los controles de efectos se renderizan en la ubicación correspondiente al modo, en vez de mover un nodo del DOM entre la barra lateral y el inspector. El estado sigue perteneciendo a los servicios y a los stores.
+- La verificación de esta fase requiere ejecutar nuevamente las comprobaciones de Node, Playwright y los presupuestos de rendimiento; no reutilizar los resultados anteriores como validación de estos cambios.

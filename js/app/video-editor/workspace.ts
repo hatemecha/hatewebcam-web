@@ -1169,42 +1169,6 @@ export class EditorWorkspace {
     updateEditorUiState({ clipboardStatus: message });
   }
 
-  mountVideoEffectsControls() {
-    if (!this.dom.effectsControlsSlot || !this.dom.inspectorAdjustmentsHost)
-      return;
-    if (
-      this.dom.effectsControlsSlot.parentElement !==
-      this.dom.inspectorAdjustmentsHost
-    ) {
-      this.dom.inspectorAdjustmentsHost.appendChild(
-        this.dom.effectsControlsSlot,
-      );
-    }
-    this.dom.effectsControlsSlot.classList.add('is-contextual');
-    this.host.preferences?.publishWebcamPanel();
-    this.host.preferences.setAdvancedOptionsVisible(true);
-    this.updateAdjustmentsPanelState();
-  }
-
-  unmountVideoEffectsControls() {
-    if (!this.dom.effectsControlsSlot || !this.dom.controlPanel) return;
-    this.dom.effectsControlsSlot.classList.remove('is-contextual');
-    this.host.preferences?.publishWebcamPanel();
-    updateEditorUiState({ adjustTrack: null });
-    const cfg = this.host.preferences.loadConfig();
-    this.host.preferences.setAdvancedOptionsVisible(!!cfg.showAdvancedOptions);
-    const sourceSection = this.dom.controlPanel.querySelector('#sourcePanel');
-    if (
-      sourceSection &&
-      this.dom.effectsControlsSlot.parentElement !== this.dom.controlPanel
-    ) {
-      sourceSection.insertAdjacentElement(
-        'afterend',
-        this.dom.effectsControlsSlot,
-      );
-    }
-  }
-
   resolveAdjustmentsContext() {
     const selected = this.getSelectedVideoEffectItem();
     if (selected) return selected.type;
@@ -1747,7 +1711,8 @@ export class EditorWorkspace {
   }
 
   enterVideo(): void {
-    this.mountVideoEffectsControls();
+    this.host.preferences.setAdvancedOptionsVisible(true);
+    this.updateAdjustmentsPanelState();
     this.setEditorTool('select');
     this.setInspectorTab('project');
     this.applyTimelineZoom();
@@ -1756,7 +1721,9 @@ export class EditorWorkspace {
 
   leaveVideo(): void {
     this.cancelInteraction();
-    this.unmountVideoEffectsControls();
+    updateEditorUiState({ adjustTrack: null });
+    const cfg = this.host.preferences.loadConfig();
+    this.host.preferences.setAdvancedOptionsVisible(!!cfg.showAdvancedOptions);
     this.host.preferences.publishWebcamPanel();
   }
 
