@@ -1,3 +1,5 @@
+import { updateEditorHistoryButtons } from './timeline-history.ts';
+import { updateAdjustmentsPanelState } from './adjustments-panel.ts';
 import type { StatusChannel } from '../../presentation/status-channel.ts';
 import {
   buildEditorExportPreflight,
@@ -166,8 +168,8 @@ export class VideoExporter {
       exportEnabled: canExport && !this.editor.exportSession?.active,
     });
     this.editor.workspace.updateVideoEffectInspector();
-    this.editor.workspace.updateAdjustmentsPanelState();
-    this.editor.workspace.updateEditorHistoryButtons();
+    updateAdjustmentsPanelState(this.editor.workspace);
+    updateEditorHistoryButtons(this.editor.workspace);
     this.editor.editAssist?.updateUI();
     if (!loaded) {
       ++this.exportDiagnosticsRequest;

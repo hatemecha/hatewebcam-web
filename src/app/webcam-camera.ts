@@ -1,5 +1,9 @@
 import type { StatusChannel } from '../presentation/status-channel.ts';
-import { hideStatus, showStatus } from '../presentation/feedback.ts';
+import {
+  hideStatus,
+  hideStatusLater,
+  showStatus,
+} from '../presentation/feedback.ts';
 import type { WebcamPreferences } from './webcam-preferences.ts';
 import {
   getPlaceholderState,
@@ -225,7 +229,7 @@ export class WebcamCamera {
         `Modo ${PERFORMANCE_MODE_PRESETS[normalized].label} aplicado.`,
         'info',
       );
-      setTimeout(() => hideStatus(this.host.captureStatus), 1600);
+      hideStatusLater(this.host.captureStatus, 1600);
     }
     if (
       restartCamera &&
@@ -370,7 +374,7 @@ export class WebcamCamera {
         'No se pudo cambiar de cámara',
         'error',
       );
-      setTimeout(() => hideStatus(this.host.captureStatus), 2200);
+      hideStatusLater(this.host.captureStatus, 2200);
     } finally {
       if (request === this.request && this.host.sourceMode === 'camera') {
         updateCameraSourceState({ selectDisabled: false });

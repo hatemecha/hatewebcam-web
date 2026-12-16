@@ -7,7 +7,7 @@ import {
   TIMELINE_EFFECT_META,
 } from '../../domain/constants.ts';
 
-import { hideStatus, showStatus } from '../../presentation/feedback.ts';
+import { hideStatusLater, showStatus } from '../../presentation/feedback.ts';
 
 import { clamp } from '../../domain/webcam-settings.ts';
 
@@ -110,7 +110,7 @@ export function finishPaletteDrag(ws: EditorWorkspace, event: PointerEvent) {
       'Soltá el efecto sobre la timeline.',
       'warning',
     );
-    setTimeout(() => hideStatus(editorStatusChannel), 1800);
+    hideStatusLater(editorStatusChannel, 1800);
     return;
   }
   void ws.addTimelineEffectClip(type, ws.getTimelineTime(event.clientX));

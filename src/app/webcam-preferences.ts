@@ -1,3 +1,7 @@
+import {
+  snapshotVideoEffectConfig,
+  syncLookClipConfigNow,
+} from './video-editor/adjustments-panel.ts';
 import { captureStatusChannel } from '../presentation/status-channel.ts';
 import {
   clamp,
@@ -44,7 +48,7 @@ import type { WebcamCamera } from './webcam-camera.ts';
 import type { WebcamProfiles } from './webcam-profiles.ts';
 import type { WebcamCapture } from './webcam-capture.ts';
 import type { VideoEditorSession } from './video-editor/session.ts';
-import { hideStatus, showStatus } from '../presentation/feedback.ts';
+import { hideStatusLater, showStatus } from '../presentation/feedback.ts';
 import { toFiniteNumber as readPanelNumber } from '../presentation/ui-helpers.ts';
 
 const imagePresets: Record<
@@ -476,7 +480,7 @@ export class WebcamPreferences {
     try {
       editor.timeline.upsert({
         ...item,
-        config: editor.workspace.snapshotVideoEffectConfig(item.type),
+        config: snapshotVideoEffectConfig(editor.workspace, item.type),
       });
       if (item.type === 'look') {
         this.host.editor?.timelineEffects.syncLook({ force: true });
@@ -502,7 +506,8 @@ export class WebcamPreferences {
       clearTimeout(this.syncSelectedClipConfigTimer);
       this.syncSelectedClipConfigTimer = null;
     }
-    this.host.editor?.workspace.syncLookClipConfigNow();
+    if (this.host.editor?.workspace)
+      syncLookClipConfigNow(this.host.editor.workspace);
     this.syncSelectedClipConfig();
   }
 
@@ -531,7 +536,8 @@ export class WebcamPreferences {
   }
 
   scheduleSaveImageSettings() {
-    this.host.editor?.workspace.syncLookClipConfigNow();
+    if (this.host.editor?.workspace)
+      syncLookClipConfigNow(this.host.editor.workspace);
     this.host.renderer?.refreshPausedVideoPreview();
     if (this.saveImageSettingsTimer) clearTimeout(this.saveImageSettingsTimer);
     this.saveImageSettingsTimer = setTimeout(() => {
@@ -818,7 +824,7 @@ export class WebcamPreferences {
       'Configuración de webcam restablecida',
       'success',
     );
-    setTimeout(() => hideStatus(captureStatusChannel), 2200);
+    hideStatusLater(captureStatusChannel, 2200);
   }
 
   applyImagePreset(name: string) {

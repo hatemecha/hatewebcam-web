@@ -1,3 +1,7 @@
+import {
+  copySelectedVideoEffects,
+  pasteVideoEffects,
+} from './timeline-clipboard.ts';
 import type { EditorWorkspace } from './workspace.ts';
 
 export function handleVideoEditorKeydown(
@@ -29,17 +33,17 @@ export function handleVideoEditorKeydown(
   }
   if (primaryMod && event.key.toLowerCase() === 'c') {
     event.preventDefault();
-    ws.copySelectedVideoEffects(false);
+    copySelectedVideoEffects(ws, false);
     return;
   }
   if (primaryMod && event.key.toLowerCase() === 'x') {
     event.preventDefault();
-    ws.copySelectedVideoEffects(true);
+    copySelectedVideoEffects(ws, true);
     return;
   }
   if (primaryMod && event.key.toLowerCase() === 'v') {
     event.preventDefault();
-    ws.pasteVideoEffects(event.shiftKey);
+    pasteVideoEffects(ws, event.shiftKey);
     return;
   }
   if (primaryMod && event.key.toLowerCase() === 'y') {

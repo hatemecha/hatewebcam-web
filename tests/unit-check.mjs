@@ -77,6 +77,10 @@ import { PreviewRenderer } from '../src/presentation/preview-renderer.ts';
 import { VideoExporter } from '../src/app/video-editor/export.ts';
 import { applyEditorExportPreset } from '../src/domain/export-settings.ts';
 import { EditorWorkspace } from '../src/app/video-editor/workspace.ts';
+import {
+  copySelectedVideoEffects,
+  pasteVideoEffects,
+} from '../src/app/video-editor/timeline-clipboard.ts';
 import { TimelineView } from '../src/presentation/timeline-view.ts';
 import {
   createDefaultVisualConfig,
@@ -89,7 +93,11 @@ import {
   seededInt,
 } from '../src/media/subject/subject-prng.ts';
 import { VisualFxSession } from '../src/app/video-editor/visual-fx-session.ts';
-import { editorStatusChannel } from '../src/presentation/status-channel.ts';
+import {
+  createStatusChannel,
+  editorStatusChannel,
+} from '../src/presentation/status-channel.ts';
+import { showStatus, hideStatusLater } from '../src/presentation/feedback.ts';
 import {
   SubjectMask,
   normalizeMaskBuffer,
@@ -1146,8 +1154,8 @@ function checkTimelineClipboardBasics() {
   workspace.selectedVideoEffectId = look.id;
   workspace.selectedVideoEffectIds = new Set([look.id]);
   app.editor.timelineEffects = { sync: async () => {} };
-  workspace.copySelectedVideoEffects(false);
-  workspace.pasteVideoEffects(false);
+  copySelectedVideoEffects(workspace, false);
+  pasteVideoEffects(workspace, false);
   assert.equal(timeline.items.length, 2, 'paste should add a copied clip');
   assert.equal(timeline.items[1].startTime, 5);
   assert.equal(timeline.items[1].endTime, 6);
@@ -1179,9 +1187,9 @@ function checkTimelineClipboardPasteIsAtomic() {
   const workspace = new EditorWorkspace(app.editor, app, app);
   workspace.selectedVideoEffectId = look.id;
   workspace.selectedVideoEffectIds = new Set([look.id, blob.id]);
-  workspace.copySelectedVideoEffects(false);
+  copySelectedVideoEffects(workspace, false);
   // Look fits at 9-10, the blob that follows would end past the trim.
-  workspace.pasteVideoEffects(false);
+  pasteVideoEffects(workspace, false);
   assert.equal(
     timeline.items.length,
     2,
@@ -1193,7 +1201,7 @@ function checkTimelineClipboardPasteIsAtomic() {
     'a paste that fails midway must not push an undo entry',
   );
   assert.match(
-    editorStatusChannel.get()?.text ?? '',
+    editorStatusChannel.get()?.key ?? '',
     /recorte/i,
     'a paste that fails midway should report the trim error',
   );
@@ -3675,5 +3683,28 @@ async function checkWebcamStartupFailureStartsNoMedia() {
 }
 
 await checkWebcamStartupFailureStartsNoMedia();
+
+async function checkNewerStatusSurvivesOlderHideTimer() {
+  const channel = createStatusChannel();
+  showStatus(channel, 'primer mensaje', 'info');
+  hideStatusLater(channel, 10);
+  showStatus(channel, 'segundo mensaje', 'warning');
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(
+    channel.get()?.key,
+    'segundo mensaje',
+    'a hide timer must not hide a message shown after it was scheduled',
+  );
+  showStatus(channel, 'tercer mensaje', 'info');
+  hideStatusLater(channel, 10);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(
+    channel.get(),
+    null,
+    'the current message hides when its timer fires',
+  );
+}
+
+await checkNewerStatusSurvivesOlderHideTimer();
 
 console.log('Unit check passed.');

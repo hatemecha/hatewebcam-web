@@ -10,12 +10,12 @@ import type { EditorWorkspace } from './workspace.ts';
 type InteractionWorkspace = Pick<
   EditorWorkspace,
   | 'editorTool'
+  | 'pushTimelineHistorySnapshot'
   | 'getTimelineTime'
   | 'getTimelineTrackAreaBounds'
   | 'selectVideoEffect'
   | 'selectVideoEffectsInRect'
   | 'applyVideoTrim'
-  | 'pushTimelineHistorySnapshot'
   | 'splitTimelineEffectClipAtEvent'
   | 'setEditorTool'
   | 'toggleVideoEffectSelection'

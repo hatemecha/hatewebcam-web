@@ -1,3 +1,7 @@
+import {
+  pushTimelineHistory,
+  updateEditorHistoryButtons,
+} from './timeline-history.ts';
 import { bindTimelinePaletteDrag } from './palette-drag.ts';
 import { bindEditorSplitters } from './editor-splitters.ts';
 import { editorStatusChannel } from '../../presentation/status-channel.ts';
@@ -69,7 +73,7 @@ export class VideoEditorSession {
       getTimeline: () => this.timeline,
       isExporting: () => this.exportSession.active,
       updatePanel: updateEditAssistPanel,
-      pushHistory: () => workspace.pushTimelineHistory(),
+      pushHistory: () => pushTimelineHistory(workspace),
       renderTimeline: () => workspace.renderVideoTimeline(),
       updateTimelineHint: () => workspace.updateTimelineHint(),
     });
@@ -79,7 +83,7 @@ export class VideoEditorSession {
       showStatus: showEditorStatus,
       onRestore: () => {
         workspace.resetSelection();
-        workspace.updateEditorHistoryButtons();
+        updateEditorHistoryButtons(workspace);
         host.preferences.updateImageControlsUI();
         workspace.renderVideoTimeline();
         this.exporter.updateVideoEditorUI();
@@ -108,7 +112,7 @@ export class VideoEditorSession {
       seek: (time) => this.transport.seek(time),
       getSelection: () => workspace.getSelectedVideoEffectItem(),
       hasSource: () => host.sourceMode === 'video' && Boolean(this.source.file),
-      pushHistory: () => workspace.pushTimelineHistory(),
+      pushHistory: () => pushTimelineHistory(workspace),
       renderTimeline: () => workspace.renderVideoTimeline(),
       refreshPreview: () => renderer.refreshPausedVideoPreview(),
       publishVisibility: (visible, status) =>

@@ -12,7 +12,7 @@ import {
   type DEFAULT_QUICK_DETECTOR_SETTINGS,
 } from '../domain/constants.ts';
 import { ensureFaceMeshLoaded } from './face-mesh-loader.ts';
-import { hideStatus, showStatus } from '../presentation/feedback.ts';
+import { hideStatusLater, showStatus } from '../presentation/feedback.ts';
 import type { SettingsStore } from '../app/settings-store.ts';
 
 const kinds = ['blob', 'face', 'blink'] as const;
@@ -69,7 +69,7 @@ export class Detectors {
         if (!(await this.prepareFaceMesh(type, request, quiet))) return;
         this.enableFaceEffect(type);
         if (!quiet && !this.host.capture.recording) {
-          setTimeout(() => hideStatus(this.host.captureStatus), 1200);
+          hideStatusLater(this.host.captureStatus, 1200);
         }
       } else {
         this.remove(type);

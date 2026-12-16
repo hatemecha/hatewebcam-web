@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n/text.svelte';
   import type {
     StatusChannel,
     StatusMessage,
@@ -36,5 +37,5 @@
 </script>
 
 <div {id} class={className.trim()} role="status" aria-live="polite">
-  {message?.text ?? ''}
+  {message ? t(message.key, message.values) : ''}
 </div>

@@ -1,3 +1,4 @@
+import { updateAdjustmentsClipStatus } from './adjustments-panel.ts';
 import type { WebcamPreferences } from '../webcam-preferences.ts';
 import type {
   TimelineItem,
@@ -194,7 +195,7 @@ export class TimelineEffects {
       .then(() => {
         if (revision !== this.revision) return;
         this.host.detectors.updateInfo();
-        this.editor.workspace.updateAdjustmentsClipStatus();
+        updateAdjustmentsClipStatus(this.editor.workspace);
       })
       .finally(() => {
         if (revision !== this.revision) return;

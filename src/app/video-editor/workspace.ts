@@ -1,4 +1,18 @@
 import { effectMeta } from './effect-meta.ts';
+import {
+  pushTimelineHistory,
+  pushTimelineHistorySnapshot,
+  updateEditorHistoryButtons,
+} from './timeline-history.ts';
+import {
+  updateAdjustmentsClipStatus,
+  updateAdjustmentsPanelState,
+  setAdjustmentsContext,
+  updateAdjustmentsContext,
+  snapshotVideoEffectConfig,
+  applyVideoEffectItemConfig,
+  syncLookClipConfigNow,
+} from './adjustments-panel.ts';
 
 import { editorStatusChannel } from '../../presentation/status-channel.ts';
 import { handleVideoEditorKeydown } from './editor-keyboard.ts';
@@ -22,13 +36,8 @@ import { translateCurrent } from '../../lib/i18n/translate.ts';
 import type { TimelineSnapshot } from '../../domain/editor/editor-history.ts';
 import { isVisualFxClipType } from '../../domain/editor/timeline-clip-types.ts';
 import type { TimelineItem } from '../../domain/editor/video-timeline.ts';
+import { VISUAL_SYSTEM_LABELS } from '../../media/visual-fx/config.ts';
 import {
-  createDefaultVisualConfig,
-  VISUAL_SYSTEM_LABELS,
-} from '../../media/visual-fx/config.ts';
-import {
-  ADJUST_CONTEXT_HELP,
-  ADJUST_CONTEXT_VIDEO_HELP,
   DEFAULT_TIMELINE_EFFECT_DURATION,
   TIMELINE_TRACK_COUNT,
   type ImageSettings,
@@ -36,20 +45,14 @@ import {
 import type { Detectors } from '../../media/detectors.ts';
 import type { EditorDom } from '../../presentation/dom.ts';
 import { ensureFaceMeshLoaded } from '../../media/face-mesh-loader.ts';
-import { hideStatus, showStatus } from '../../presentation/feedback.ts';
+import { hideStatusLater, showStatus } from '../../presentation/feedback.ts';
 import { formatDurationDetailed } from '../../domain/media-format.ts';
 import type { WebcamPreferences } from '../webcam-preferences.ts';
 import {
   clamp,
-  normalizeFaceLabel,
-  toFiniteInt,
   type QuickDetectorSettings,
 } from '../../domain/webcam-settings.ts';
-import {
-  lookControls,
-  normalizeClipAutomation,
-  normalizeLookClipConfig,
-} from './look-config.ts';
+import { normalizeClipAutomation } from './look-config.ts';
 import type { VideoEditorSession } from './session.ts';
 import { TimelineInteraction } from './timeline-interaction.ts';
 
@@ -67,7 +70,7 @@ interface ClipInsertion {
   anchorTime: number;
   duration?: number;
 }
-interface AdjustmentOptions {
+export interface AdjustmentOptions {
   syncTool?: boolean;
   tool?: 'trim' | 'effect';
 }
@@ -121,6 +124,10 @@ export class EditorWorkspace {
     readonly host: EditorWorkspaceHost,
   ) {
     this.interaction = new TimelineInteraction(editor, dom, this);
+  }
+
+  pushTimelineHistorySnapshot(snapshot: TimelineSnapshot | null) {
+    pushTimelineHistorySnapshot(this, snapshot);
   }
 
   dispose() {
@@ -285,7 +292,7 @@ export class EditorWorkspace {
       return null;
     }
     try {
-      this.pushTimelineHistory();
+      pushTimelineHistory(this);
       const saved = this.editor.timeline.upsert({
         id: crypto.randomUUID
           ? crypto.randomUUID()
@@ -293,7 +300,7 @@ export class EditorWorkspace {
         type,
         startTime,
         endTime,
-        config: this.snapshotVideoEffectConfig(type),
+        config: snapshotVideoEffectConfig(this, type),
       });
       if (type === 'face' || type === 'blink') {
         try {
@@ -310,7 +317,7 @@ export class EditorWorkspace {
         `${translateCurrent(meta.label)} ${translateCurrent('agregado.')}`,
         'success',
       );
-      setTimeout(() => hideStatus(editorStatusChannel), 1200);
+      hideStatusLater(editorStatusChannel, 1200);
       this.setInspectorTab('adjust');
       return saved;
     } catch (err) {
@@ -324,14 +331,14 @@ export class EditorWorkspace {
   }
 
   selectVideoEffect(id: string) {
-    this.syncLookClipConfigNow();
+    syncLookClipConfigNow(this);
     this.selectedVideoEffectId = id || '';
     this.selectedVideoEffectIds = new Set(id ? [id] : []);
     const item = this.editor.timeline.items.find(
       (candidate) => candidate.id === this.selectedVideoEffectId,
     );
     if (item) {
-      this.applyVideoEffectItemConfig(item);
+      applyVideoEffectItemConfig(this, item);
       if (isVisualFxClipType(item.type)) {
         const t = this.dom.videoEl?.currentTime || 0;
         if (t < item.startTime || t >= item.endTime) {
@@ -343,7 +350,7 @@ export class EditorWorkspace {
     }
     this.renderVideoTimeline();
     this.updateVideoEffectInspector();
-    this.updateAdjustmentsPanelState();
+    updateAdjustmentsPanelState(this);
     this.updateEffectTrackHighlight();
     this.updateTimelineHint();
     if (item) this.setInspectorTab('effect');
@@ -458,119 +465,14 @@ export class EditorWorkspace {
   deleteSelectedVideoEffect() {
     const items = this.getSelectedVideoEffectItems();
     if (!items.length) return;
-    this.pushTimelineHistory();
+    pushTimelineHistory(this);
     items.forEach((item) => this.editor.timeline.remove(item.id));
     this.selectedVideoEffectId = '';
     this.selectedVideoEffectIds = new Set();
     this.renderVideoTimeline();
     this.updateVideoEffectInspector();
-    this.updateAdjustmentsPanelState();
+    updateAdjustmentsPanelState(this);
     void this.editor?.timelineEffects.sync(true);
-  }
-
-  copySelectedVideoEffects(cut = false) {
-    const items = this.getSelectedVideoEffectItems();
-    if (!items.length) return;
-    const origin = Math.min(...items.map((item) => item.startTime));
-    this.timelineClipboard = {
-      origin,
-      items: items.map((item) => ({
-        type: item.type,
-        startTime: item.startTime,
-        endTime: item.endTime,
-        config:
-          typeof structuredClone === 'function'
-            ? structuredClone(item.config || {})
-            : JSON.parse(JSON.stringify(item.config || {})),
-      })),
-    };
-    if (cut) this.deleteSelectedVideoEffect();
-    this.updateTimelineClipboardStatus(
-      `Portapapeles: ${items.length} clip${items.length === 1 ? '' : 's'} ${cut ? 'cortado' : 'copiado'}. Ctrl+V pega clips, Shift+Ctrl+V pega ajustes.`,
-    );
-  }
-
-  pasteVideoEffects(settingsOnly = false) {
-    const clipboard = this.timelineClipboard;
-    if (!clipboard?.items.length || !this.editor.source.file) return;
-    const selectedItems = this.getSelectedVideoEffectItems();
-    if (settingsOnly) {
-      if (!selectedItems.length) return;
-      const snapshot =
-        this.editor.history?.snapshot?.(this.editor.timeline) || null;
-      let applied = 0;
-      selectedItems.forEach((item) => {
-        const source =
-          clipboard.items.find((clip) => clip.type === item.type) ||
-          clipboard.items[0];
-        if (source.type !== item.type) return;
-        this.editor.timeline.upsert({
-          ...item,
-          config:
-            typeof structuredClone === 'function'
-              ? structuredClone(source.config || {})
-              : JSON.parse(JSON.stringify(source.config || {})),
-        });
-        applied += 1;
-      });
-      if (applied) this.pushTimelineHistorySnapshot(snapshot);
-      this.renderVideoTimeline();
-      this.updateTimelineClipboardStatus(
-        `Ajustes pegados en ${applied} clip${applied === 1 ? '' : 's'}.`,
-      );
-      void this.editor?.timelineEffects.sync(true);
-      return;
-    }
-
-    const anchor = clamp(
-      this.dom.videoEl.currentTime || this.editor.timeline.trimStart,
-      this.editor.timeline.trimStart,
-      this.editor.timeline.trimEnd,
-    );
-    const newIds: string[] = [];
-    // Paste is all or nothing: a clip that lands outside the trim used to
-    // leave the earlier ones applied plus a history entry.
-    const snapshot =
-      this.editor.history?.snapshot?.(this.editor.timeline) || null;
-    try {
-      clipboard.items.forEach((clip) => {
-        const offset = clip.startTime - clipboard.origin;
-        const span = clip.endTime - clip.startTime;
-        const startTime = this.roundTimelineTime(anchor + offset);
-        const endTime = this.roundTimelineTime(startTime + span);
-        const saved = this.editor.timeline.upsert({
-          id: crypto.randomUUID
-            ? crypto.randomUUID()
-            : `${Date.now()}-${Math.random()}`,
-          type: clip.type,
-          startTime,
-          endTime,
-          config:
-            typeof structuredClone === 'function'
-              ? structuredClone(clip.config || {})
-              : JSON.parse(JSON.stringify(clip.config || {})),
-        });
-        newIds.push(saved.id);
-      });
-      this.pushTimelineHistorySnapshot(snapshot);
-      this.selectedVideoEffectIds = new Set(newIds);
-      this.selectedVideoEffectId = newIds[0] || '';
-      this.renderVideoTimeline();
-      this.updateVideoEffectInspector();
-      this.updateTimelineClipboardStatus(`Clips pegados: ${newIds.length}.`);
-      void this.editor?.timelineEffects.sync(true);
-    } catch (err) {
-      if (snapshot && this.editor.history) {
-        this.editor.history.restore(this.editor.timeline, snapshot);
-        this.renderVideoTimeline();
-        this.updateVideoEffectInspector();
-      }
-      showStatus(
-        editorStatusChannel,
-        err instanceof Error ? err.message : String(err),
-        'error',
-      );
-    }
   }
 
   applyVideoTrim(
@@ -601,7 +503,7 @@ export class EditorWorkspace {
     time = this.dom.videoEl.currentTime,
   ): number {
     const { trimStart, trimEnd } = this.editor.timeline;
-    this.pushTimelineHistory();
+    pushTimelineHistory(this);
     this.applyVideoTrim(
       edge === 'start' ? time : trimStart,
       edge === 'end' ? time : trimEnd,
@@ -626,173 +528,10 @@ export class EditorWorkspace {
     return time >= item.startTime && time < item.endTime;
   }
 
-  applyClipConfigToQuickSettings(item: TimelineItem) {
-    if (!item?.config) return;
-    if (item.type === 'blob') {
-      if (typeof item.config.boxColor === 'string' && item.config.boxColor)
-        this.host.quickDetectorSettings.blobBoxColor = item.config.boxColor;
-      return;
-    }
-    if (item.type === 'face') {
-      const config = item.config;
-      if (typeof config.boxColor === 'string' && config.boxColor)
-        this.host.quickDetectorSettings.faceBoxColor = config.boxColor;
-      if (config.labelText != null)
-        this.host.quickDetectorSettings.faceLabelText = normalizeFaceLabel(
-          config.labelText,
-        );
-      if (config.showBox != null)
-        this.host.quickDetectorSettings.faceShowBox = !!config.showBox;
-      if (config.showBlur != null)
-        this.host.quickDetectorSettings.faceShowBlur = !!config.showBlur;
-      if (config.pixelationCellSize != null) {
-        this.host.quickDetectorSettings.facePixelationCellSize = clamp(
-          toFiniteInt(
-            config.pixelationCellSize,
-            this.host.quickDetectorSettings.facePixelationCellSize,
-          ),
-          4,
-          48,
-        );
-      }
-      if (config.censorPaddingPercent != null) {
-        this.host.quickDetectorSettings.faceCensorPaddingPercent = clamp(
-          toFiniteInt(
-            config.censorPaddingPercent,
-            this.host.quickDetectorSettings.faceCensorPaddingPercent,
-          ),
-          0,
-          48,
-        );
-      }
-    }
-  }
-
-  updateAdjustmentsClipStatus() {
-    if (this.host.sourceMode !== 'video') return;
-    const item = this.getSelectedVideoEffectItem();
-    const active = this.isPlayheadInSelectedClip();
-    const key = item
-      ? `${item.id}:${item.startTime}:${item.endTime}:${active}`
-      : 'empty';
-    if (this._adjustClipStatusKey === key) return;
-    this._adjustClipStatusKey = key;
-    this.adjustClipVisible = Boolean(item);
-    this.adjustClipLive = active;
-    this.adjustClipStatusText = item
-      ? `${translateCurrent('Tramo')} ${formatDurationDetailed(item.startTime)} - ${formatDurationDetailed(item.endTime)} · ${translateCurrent(active ? 'Vista previa activa' : 'Mové el cursor al clip para previsualizar')}`
-      : '';
-    this.host.preferences.publishWebcamPanel();
-  }
-
-  updateAdjustmentsPanelState() {
-    const item = this.getSelectedVideoEffectItem();
-    if (item) {
-      this.updateAdjustmentsContext();
-      if (isVisualFxClipType(item.type))
-        this.editor.visualFx?.updateInspector();
-    } else {
-      updateEditorUiState({ adjustTrack: null });
-      this.updateAdjustmentsClipStatus();
-    }
-  }
-
   getSelectedAutomationMode() {
     return normalizeClipAutomation(
       this.getSelectedVideoEffectItem()?.config.automation,
     );
-  }
-
-  syncLookClipConfigNow() {
-    if (this.host.sourceMode !== 'video' || !this.selectedVideoEffectId) return;
-    const item = this.editor.timeline.items.find(
-      (candidate) => candidate.id === this.selectedVideoEffectId,
-    );
-    if (!item || item.type !== 'look') return;
-    try {
-      this.editor.timeline.upsert({
-        ...item,
-        config: this.snapshotVideoEffectConfig('look'),
-      });
-    } catch (err) {
-      console.warn(
-        'No se pudo guardar el look del clip:',
-        err instanceof Error ? err.message : String(err),
-      );
-    }
-  }
-
-  snapshotVideoEffectConfig(type: string) {
-    if (type === 'look') {
-      return {
-        ...normalizeLookClipConfig({ ...this.host.imageSettings }),
-        automation: this.getSelectedAutomationMode(),
-      };
-    }
-    if (type === 'blob') {
-      const config = this.host.detectors.blob
-        ? this.host.detectors.blob.getConfig()
-        : {
-            boxColor: this.host.quickDetectorSettings.blobBoxColor,
-          };
-      return { ...config, automation: this.getSelectedAutomationMode() };
-    }
-    if (type === 'face') {
-      const config = this.host.detectors.face
-        ? this.host.detectors.face.getConfig()
-        : {
-            boxColor: this.host.quickDetectorSettings.faceBoxColor,
-            labelText: this.host.quickDetectorSettings.faceLabelText,
-            showBox: this.host.quickDetectorSettings.faceShowBox,
-            showBlur: this.host.quickDetectorSettings.faceShowBlur,
-            visualMode: this.host.preferences.getFaceVisualMode(),
-            pixelationCellSize:
-              this.host.quickDetectorSettings.facePixelationCellSize,
-            censorPaddingPercent:
-              this.host.quickDetectorSettings.faceCensorPaddingPercent,
-          };
-      return { ...config, automation: this.getSelectedAutomationMode() };
-    }
-    if (isVisualFxClipType(type)) {
-      return { ...createDefaultVisualConfig('recursive') };
-    }
-    return {
-      ...(this.host.detectors.blink
-        ? this.host.detectors.blink.getConfig()
-        : {}),
-      automation: this.getSelectedAutomationMode(),
-    };
-  }
-
-  applyVideoEffectItemConfig(item: TimelineItem) {
-    if (!item?.config) return;
-    if (item.type === 'look') {
-      const look = normalizeLookClipConfig({
-        ...this.host.imageSettings,
-        ...item.config,
-      });
-      for (const key of lookControls) this.host.imageSettings[key] = look[key];
-      this.host.imageSettings.blackAndWhite = look.blackAndWhite;
-      this.host.preferences.updateImageControlsUI();
-      this.host.preferences.saveImageSettings();
-      return;
-    }
-    if (item.type === 'blob') {
-      if (this.host.detectors.blob)
-        this.host.detectors.blob.setConfig(item.config);
-      else this.applyClipConfigToQuickSettings(item);
-    } else if (item.type === 'face') {
-      if (this.host.detectors.face)
-        this.host.detectors.face.setConfig(item.config);
-      else this.applyClipConfigToQuickSettings(item);
-    } else if (item.type === 'blink' && this.host.detectors.blink) {
-      this.host.detectors.blink.setConfig(item.config);
-    } else if (isVisualFxClipType(item.type)) {
-      this.editor.visualFx?.setEffectConfig(item.config);
-      this.editor.visualFx?.updateInspector();
-    }
-    this.host.preferences.syncQuickDetectorSettingsFromEffects();
-    this.host.preferences.updateQuickDetectorControlsUI();
   }
 
   commitSelectedEffectTiming(edge: 'start' | 'end', value: number): number {
@@ -811,7 +550,7 @@ export class EditorWorkspace {
       trimEnd,
     );
     try {
-      this.pushTimelineHistory();
+      pushTimelineHistory(this);
       const updated = this.editor.timeline.upsert({
         ...item,
         startTime,
@@ -846,7 +585,7 @@ export class EditorWorkspace {
       : this.selectedVideoEffectIds.values().next().value || '';
     this.renderVideoTimeline();
     this.updateVideoEffectInspector();
-    this.updateAdjustmentsPanelState();
+    updateAdjustmentsPanelState(this);
     this.updateEffectTrackHighlight();
   }
 
@@ -860,11 +599,11 @@ export class EditorWorkspace {
     this.selectedVideoEffectId = ids[0];
     const item = this.getSelectedVideoEffectItem();
     if (item) {
-      this.applyVideoEffectItemConfig(item);
+      applyVideoEffectItemConfig(this, item);
     }
     this.renderVideoTimeline();
     this.updateVideoEffectInspector();
-    this.updateAdjustmentsPanelState();
+    updateAdjustmentsPanelState(this);
     this.updateEffectTrackHighlight();
     this.setInspectorTab('effect');
   }
@@ -876,7 +615,7 @@ export class EditorWorkspace {
     this.selectedVideoEffectId = this.editor.timeline.items[0]?.id || '';
     this.renderVideoTimeline();
     this.updateVideoEffectInspector();
-    this.updateAdjustmentsPanelState();
+    updateAdjustmentsPanelState(this);
     this.updateEffectTrackHighlight();
   }
 
@@ -907,7 +646,7 @@ export class EditorWorkspace {
   commitSelectedEffectAutomation(value: string) {
     const item = this.getSelectedVideoEffectItem();
     if (!item) return;
-    this.pushTimelineHistory();
+    pushTimelineHistory(this);
     this.editor.timeline.upsert({
       ...item,
       config: {
@@ -929,48 +668,12 @@ export class EditorWorkspace {
     updateEditorUiState({ clipboardStatus: message });
   }
 
-  resolveAdjustmentsContext() {
-    const selected = this.getSelectedVideoEffectItem();
-    if (selected) return selected.type;
-    return 'look';
-  }
-
-  setAdjustmentsContext(
-    context: string | undefined,
-    options: AdjustmentOptions = {},
-  ) {
-    if (!this.getSelectedVideoEffectItem()) return;
-    if (context === 'video') context = 'look';
-    if (!context || !Object.hasOwn(ADJUST_CONTEXT_HELP, context)) return;
-    const contextKey = context as keyof typeof ADJUST_CONTEXT_HELP;
-    this.adjustmentsContext = context;
-    this.adjustHelp = translateCurrent(
-      ADJUST_CONTEXT_VIDEO_HELP[contextKey] || ADJUST_CONTEXT_HELP[contextKey],
-    );
-    updateEditorUiState({ adjustTrack: context });
-    this.updateAdjustmentsClipStatus();
-    this.host.preferences.publishWebcamPanel();
-    if (options.syncTool) {
-      if (options.tool === 'trim') this.setEditorTool('trim');
-      else if (options.tool === 'effect') this.setEditorTool('select');
-    }
-  }
-
-  updateAdjustmentsContext(options: AdjustmentOptions = {}) {
-    if (this.host.sourceMode !== 'video') return;
-    if (!this.getSelectedVideoEffectItem()) {
-      this.updateAdjustmentsPanelState();
-      return;
-    }
-    this.setAdjustmentsContext(this.resolveAdjustmentsContext(), options);
-  }
-
   openAdjustmentsForContext(
     context: string | undefined,
     options: AdjustmentOptions = {},
   ) {
     if (this.host.sourceMode !== 'video') return;
-    this.setAdjustmentsContext(context, options);
+    setAdjustmentsContext(this, context, options);
     this.setInspectorTab('adjust');
   }
 
@@ -1001,7 +704,7 @@ export class EditorWorkspace {
     this.inspectorTab = tabName;
     updateEditorUiState({ inspectorTab: tabName });
     if (tabName === 'adjust' && this.host.sourceMode === 'video') {
-      this.updateAdjustmentsPanelState();
+      updateAdjustmentsPanelState(this);
     }
   }
 
@@ -1013,7 +716,7 @@ export class EditorWorkspace {
     this.updateEffectTrackHighlight();
     if (tool !== 'cut') this.interaction.hideTimelineCutGuide();
     if (this.host.sourceMode === 'video' && this.inspectorTab === 'adjust') {
-      this.updateAdjustmentsPanelState();
+      updateAdjustmentsPanelState(this);
     }
   }
 
@@ -1039,29 +742,6 @@ export class EditorWorkspace {
     });
   }
 
-  pushTimelineHistory() {
-    if (
-      !this.editor.history ||
-      this.timelineHistorySuspended ||
-      !this.editor.source?.file
-    )
-      return;
-    this.editor.history.push(this.editor.timeline);
-    this.updateEditorHistoryButtons();
-  }
-
-  pushTimelineHistorySnapshot(snapshot: TimelineSnapshot | null) {
-    if (
-      !snapshot ||
-      !this.editor.history ||
-      this.timelineHistorySuspended ||
-      !this.editor.source?.file
-    )
-      return;
-    this.editor.history.pushSnapshot(snapshot);
-    this.updateEditorHistoryButtons();
-  }
-
   undoTimelineEdit() {
     if (!this.editor.history?.undo(this.editor.timeline)) return;
     this.selectedVideoEffectId = '';
@@ -1080,16 +760,6 @@ export class EditorWorkspace {
     this.renderVideoTimeline();
     this.updateVideoEffectInspector();
     void this.editor?.timelineEffects.sync(true);
-  }
-
-  updateEditorHistoryButtons() {
-    updateEditorUiState({
-      canUndo:
-        !!this.editor.history?.canUndo && !this.editor.exportSession?.active,
-      canRedo:
-        !!this.editor.history?.canRedo && !this.editor.exportSession?.active,
-      exporting: !!this.editor.exportSession?.active,
-    });
   }
 
   applyTimelineZoom() {
@@ -1208,7 +878,7 @@ export class EditorWorkspace {
     )
       return;
     const threshold = 0.08 / Math.max(1, this.timelineZoom);
-    this.pushTimelineHistory();
+    pushTimelineHistory(this);
     const result = this.editor.timeline.toggleMarker(
       this.dom.videoEl.currentTime || this.editor.timeline.trimStart,
       threshold,
@@ -1223,7 +893,7 @@ export class EditorWorkspace {
       ),
       'success',
     );
-    setTimeout(() => hideStatus(editorStatusChannel), 900);
+    hideStatusLater(editorStatusChannel, 900);
     this.updateTimelineHint();
   }
 
@@ -1266,7 +936,7 @@ export class EditorWorkspace {
     this.selectedVideoEffectId = ids[0] || '';
     this.renderVideoTimeline();
     this.updateVideoEffectInspector();
-    this.updateAdjustmentsPanelState();
+    updateAdjustmentsPanelState(this);
     this.updateEffectTrackHighlight();
     if (ids.length) this.setInspectorTab('effect');
   }
@@ -1279,13 +949,13 @@ export class EditorWorkspace {
       const time = this.getTimelineTime(event.clientX);
       if (time <= item.startTime + 0.05 || time >= item.endTime - 0.05)
         throw new Error('Elegí un punto dentro del clip.');
-      this.pushTimelineHistory();
+      pushTimelineHistory(this);
       const [, right] = this.editor.timeline.split(item.id, time);
       this.selectedVideoEffectIds = new Set([right.id]);
       this.selectedVideoEffectId = right.id;
       this.renderVideoTimeline();
       this.updateVideoEffectInspector();
-      this.updateAdjustmentsPanelState();
+      updateAdjustmentsPanelState(this);
       this.updateEffectTrackHighlight();
       void this.editor?.timelineEffects.sync(true);
     } catch (err) {
@@ -1335,7 +1005,7 @@ export class EditorWorkspace {
 
     let cuts = 0;
     try {
-      this.pushTimelineHistory();
+      pushTimelineHistory(this);
       times.forEach((time) => {
         [...this.editor.timeline.items].forEach((item) => {
           const current = this.editor.timeline.items.find(
@@ -1356,11 +1026,11 @@ export class EditorWorkspace {
       this.selectedVideoEffectId = '';
       this.renderVideoTimeline();
       this.updateVideoEffectInspector();
-      this.updateAdjustmentsPanelState();
+      updateAdjustmentsPanelState(this);
       this.updateEffectTrackHighlight();
       void this.editor?.timelineEffects.sync(true);
       showStatus(editorStatusChannel, `Cortes creados: ${cuts}.`, 'success');
-      setTimeout(() => hideStatus(editorStatusChannel), 1200);
+      hideStatusLater(editorStatusChannel, 1200);
     } catch (err) {
       showStatus(
         editorStatusChannel,
@@ -1386,7 +1056,7 @@ export class EditorWorkspace {
 
   enterVideo(): void {
     this.host.preferences.setAdvancedOptionsVisible(true);
-    this.updateAdjustmentsPanelState();
+    updateAdjustmentsPanelState(this);
     this.setEditorTool('select');
     this.setInspectorTab('project');
     this.applyTimelineZoom();
@@ -1410,7 +1080,7 @@ export class EditorWorkspace {
 
   resetTimeline(): void {
     this.cancelInteraction();
-    this.updateEditorHistoryButtons();
+    updateEditorHistoryButtons(this);
     this.timelineZoom = 1;
     updateEditorUiState({
       zoom: 1,
@@ -1425,8 +1095,8 @@ export class EditorWorkspace {
 
   refreshLocale(): void {
     this._adjustClipStatusKey = '';
-    this.updateAdjustmentsContext();
-    this.updateAdjustmentsClipStatus();
+    updateAdjustmentsContext(this);
+    updateAdjustmentsClipStatus(this);
     this.updateTimelineHint();
   }
 

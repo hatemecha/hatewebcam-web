@@ -1,7 +1,9 @@
+import type { MessageValues } from '../lib/i18n/translate.ts';
 import type { StatusType } from './feedback.ts';
 
 export interface StatusMessage {
-  readonly text: string;
+  readonly key: string;
+  readonly values?: MessageValues;
   readonly type: StatusType;
 }
 

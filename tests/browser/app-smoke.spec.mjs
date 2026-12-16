@@ -452,3 +452,19 @@ test('language can change while the camera is running', async ({ browser }) => {
   );
   await context.close();
 });
+
+test('status messages follow a language change while they are visible', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.locator('#btnRecord').click();
+  await page.waitForTimeout(1200);
+  await page.locator('#btnRecord').click();
+  await expect(page.locator('#captureStatus')).toContainText(
+    'Video listo en vista previa',
+  );
+  await page.locator('#languageSelect').selectOption('en');
+  await expect(page.locator('#captureStatus')).toContainText(
+    'Video ready in the preview',
+  );
+});

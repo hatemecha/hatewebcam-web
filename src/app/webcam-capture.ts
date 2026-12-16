@@ -21,7 +21,7 @@ import { DEFAULT_CAMERA_FPS, type ImageSettings } from '../domain/constants.ts';
 import { normalizeCaptureTimerSeconds } from '../domain/webcam-settings.ts';
 import {
   downloadBlob,
-  hideStatus,
+  hideStatusLater,
   showStatus,
 } from '../presentation/feedback.ts';
 import type { VideoEditorSession } from './video-editor/session.ts';
@@ -313,7 +313,7 @@ export class WebcamCapture {
 
     if (showMessage && wasActive) {
       showStatus(this.host.captureStatus, 'Temporizador cancelado', 'warning');
-      setTimeout(() => hideStatus(this.host.captureStatus), 1400);
+      hideStatusLater(this.host.captureStatus, 1400);
     }
   }
 
@@ -929,7 +929,7 @@ export class WebcamCapture {
 
     if (showDiscardStatus) {
       showStatus(this.host.captureStatus, 'Captura descartada', 'warning');
-      setTimeout(() => hideStatus(this.host.captureStatus), 1800);
+      hideStatusLater(this.host.captureStatus, 1800);
     }
   }
 
@@ -943,7 +943,7 @@ export class WebcamCapture {
       `${label} guardado: ${this.pendingCapture.filename}`,
       'success',
     );
-    setTimeout(() => hideStatus(this.host.captureStatus), 2600);
+    hideStatusLater(this.host.captureStatus, 2600);
     this.closeCapturePreview(false);
   }
 
