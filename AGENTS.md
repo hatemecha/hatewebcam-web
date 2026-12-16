@@ -2,7 +2,7 @@
 
 ## Project
 
-`hatewebcam-web` is a local-first browser webcam/video editor. Vite 8 serves Svelte 5 islands and TypeScript modules; there is no backend or runtime CDN. UI copy and most docs are Spanish (es-AR); tests assert Spanish text. All media processing stays in the browser.
+`hatewebcam-web` is a local-first browser webcam/video editor. Vite 8 serves a Svelte 5 application and TypeScript modules; there is no backend or runtime CDN. UI copy and most docs are Spanish (es-AR); tests assert Spanish text. All media processing stays in the browser.
 
 ## Commands
 
@@ -25,7 +25,7 @@ Run one browser spec with `npx playwright test tests/browser/app-smoke.spec.mjs`
 
 ## Architecture
 
-- Entry flow. `index.html` loads `js/app.ts`, which mounts the Svelte shell and starts `WebcamApplication`. `SettingsStore`, `WebcamCamera`, `WebcamCapture`, `Detectors`, and `PreviewRenderer` own their respective resources and publish presentation state.
+- Entry flow. `index.html` loads `src/main.ts`, which mounts `src/App.svelte` and starts `WebcamApplication`. `SettingsStore`, `WebcamCamera`, `WebcamCapture`, `Detectors`, and `PreviewRenderer` own their respective resources and publish presentation state.
 - Svelte owns the controls, accessible state and localized copy. Canvas, WebGL, timeline drawing and pointer gestures stay in the typed render and interaction modules. Presentation state belongs in `src/lib/**`.
 - `js/app/editor-install.ts` creates a `VideoEditorSession` the first time Video is selected. The session owns the source URL, timeline, history, export and Visual FX. Keep value imports from the lazy entry out of the Webcam startup graph.
 - `tests/smoke-check.mjs` enforces TypeScript runtime modules, syntax, static asset contracts and the lazy entry. `npm test` uses `tsx` for Node tests that import runtime TypeScript.

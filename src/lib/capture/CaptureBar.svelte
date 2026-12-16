@@ -2,6 +2,8 @@
   import { m } from '../i18n/text.svelte';
   import { webcamPanel } from '../webcam/panel-store';
   import { captureChrome } from './session-store';
+  import PreviewMetrics from '../preview/PreviewMetrics.svelte';
+  import DetectorChips from '../preview/DetectorChips.svelte';
   import type { CaptureBarAdapter } from './types';
 
   let { adapter }: { adapter: CaptureBarAdapter } = $props();
@@ -83,11 +85,15 @@
       class="preview-diagnostics"
       id="previewMetricsMount"
       data-i18n-owner="svelte"
-    ></div>
+    >
+      <PreviewMetrics />
+    </div>
     <div
       class="detector-chips"
       id="effectsInfo"
       aria-label={m('Estado de detectores')}
-    ></div>
+    >
+      <DetectorChips />
+    </div>
   </div>
 </div>

@@ -21,6 +21,8 @@ function listRuntimeFiles(dir) {
 const runtimeFiles = [...listRuntimeFiles('js'), ...listRuntimeFiles('src')];
 const javascriptFiles = runtimeFiles.filter((file) => !file.endsWith('.ts'));
 const htmlTemplateFiles = [
+  'src/App.svelte',
+  'src/lib/shell/BootError.svelte',
   'src/lib/webcam/EffectsControls.svelte',
   'src/lib/webcam/AdvancedDetectorOptions.svelte',
   'src/lib/webcam/CameraSourcePanel.svelte',
@@ -92,7 +94,7 @@ const requiredHtmlFragments = [
   'id="chkMirror"',
   'id="chkFaceDetection"',
   'id="chkBlinkDetection"',
-  'js/app.ts',
+  'src/main.ts',
 ];
 
 function fail(message) {
@@ -148,17 +150,20 @@ for (const fragment of [
   'id="exportModalTemplateSlot"',
   'id="captureModalTemplateSlot"',
 ]) {
-  if (!html.includes(fragment)) {
-    fail(`index.html is missing template mount ${fragment}`);
+  if (!htmlBundle.includes(fragment)) {
+    fail(`Application shell is missing ${fragment}`);
   }
 }
-const appSource = readFileSync(resolve(rootDir, 'js/app.ts'), 'utf8');
+const appSource = readFileSync(resolve(rootDir, 'src/main.ts'), 'utf8');
 if (
   !appSource.includes(
-    "import { WebcamApplication } from './app/application.ts'",
+    "import { WebcamApplication } from '../js/app/application.ts'",
   )
 ) {
-  fail('app.ts must start the typed webcam application');
+  fail('main.ts must start the typed webcam application');
+}
+if (!appSource.includes('mount(App, {') || !html.includes('src/main.ts')) {
+  fail('The application must mount the root Svelte component');
 }
 const applicationSource = readFileSync(
   resolve(rootDir, 'js/app/application.ts'),
