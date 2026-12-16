@@ -314,6 +314,7 @@ test('Visual FX only initializes person assets when requested', async ({
       'Feedback manager requires a model with a single signature inference',
       'landmark_projection_calculator.cc',
       'Using NORM_RECT without IMAGE_DIMENSIONS',
+      'WebGL: non-portable extension enabled: WEBGL_polygon_mode',
     ];
     if (knownMediaPipeNoise.some((text) => message.text().includes(text))) {
       return;
