@@ -23,10 +23,12 @@ function probeVideoFrameRate(
 
   return new Promise((resolve) => {
     let settled = false;
+    let noFrameTimer: ReturnType<typeof setTimeout> | undefined;
     const finish = (fps: number | null) => {
       if (settled) return;
       settled = true;
       clearTimeout(timeout);
+      if (noFrameTimer !== undefined) clearTimeout(noFrameTimer);
       signal.removeEventListener('abort', onAbort);
       if (callbackId !== null) video.cancelVideoFrameCallback?.(callbackId);
       if (!signal.aborted) {
@@ -41,6 +43,12 @@ function probeVideoFrameRate(
       () => finish(calculateFrameRate(mediaTimes)),
       3500,
     );
+    // Some WebKit builds never deliver requestVideoFrameCallback frames for
+    // local MP4 blobs. Fall back promptly instead of delaying every import
+    // for the full sampling window.
+    noFrameTimer = setTimeout(() => {
+      if (mediaTimes.length === 0) finish(null);
+    }, 1000);
     signal.addEventListener('abort', onAbort, { once: true });
 
     const onFrame: VideoFrameRequestCallback = (_now, metadata) => {
