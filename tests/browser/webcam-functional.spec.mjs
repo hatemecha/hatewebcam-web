@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { PreviewRenderer } from '../../js/app/preview-renderer.ts';
-import { DEFAULT_IMAGE_SETTINGS } from '../../js/app/constants.ts';
+import { PreviewRenderer } from '../../src/presentation/preview-renderer.ts';
+import { DEFAULT_IMAGE_SETTINGS } from '../../src/domain/constants.ts';
 
 async function openWebcam(page) {
   await page.goto('/');

@@ -1,5 +1,5 @@
 import { readonly, writable } from 'svelte/store';
-import type { VideoTransport } from '../../../js/app/video-editor/transport.ts';
+import type { VideoTransport } from '../../app/video-editor/transport.ts';
 
 interface TransportReadout {
   timeLabel: string;

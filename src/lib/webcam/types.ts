@@ -1,7 +1,7 @@
 import type { PerformanceMode } from './camera-source-bridge.ts';
-import type { BlobTrackingConfig } from '../../../js/effects/blob-tracking.ts';
-import type { FaceDetectionConfig } from '../../../js/effects/face-detection.ts';
-import type { BlinkDetectionConfig } from '../../../js/effects/blink-detection.ts';
+import type { BlobTrackingConfig } from '../../media/effects/blob-tracking.ts';
+import type { FaceDetectionConfig } from '../../media/effects/face-detection.ts';
+import type { BlinkDetectionConfig } from '../../media/effects/blink-detection.ts';
 import type { ColorPickTarget } from './color-pick-feedback.ts';
 
 export interface DetectorOptions {

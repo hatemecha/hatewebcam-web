@@ -2,7 +2,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import App from './App.svelte';
 import BootError from './lib/shell/BootError.svelte';
 import type { AppAdapters } from './lib/app-adapters';
-import { WebcamApplication } from '../js/app/application.ts';
+import { WebcamApplication } from './app/application.ts';
 import {
   getLocale,
   initializeI18n,
@@ -10,7 +10,7 @@ import {
   subscribeLocale,
 } from './lib/i18n/locale-state.ts';
 import { updateShellState } from './lib/shell/shell-bridge.ts';
-import { hideStatus } from '../js/app/feedback.ts';
+import { hideStatus } from './presentation/feedback.ts';
 
 initializeI18n();
 let app: WebcamApplication;

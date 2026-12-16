@@ -7,7 +7,7 @@ import type { MessageKey } from '../i18n/catalog.ts';
 import {
   DEFAULT_IMAGE_SETTINGS,
   type ImageSettings,
-} from '../../../js/app/constants.ts';
+} from '../../domain/constants.ts';
 
 export type SourceMode = 'camera' | 'video';
 export type InspectorTab = 'project' | 'effect' | 'adjust';

@@ -61,7 +61,7 @@ export default [
     },
   },
   {
-    files: ['src/**/*.{ts,svelte}', 'js/**/*.ts'],
+    files: ['src/**/*.{ts,svelte}'],
     rules: {
       eqeqeq: baseRules.eqeqeq,
       'no-console': ['error', { allow: ['warn', 'error'] }],

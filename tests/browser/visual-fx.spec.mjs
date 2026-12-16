@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 // Test the exact source modules in a real browser alongside the built application.
 async function loadEngine(page) {
-  await page.route('**/__visual-test/js/**', async (route) => {
+  await page.route('**/__visual-test/src/**', async (route) => {
     const path = new URL(route.request().url()).pathname.replace(
       '/__visual-test/',
       '',
@@ -28,9 +28,9 @@ async function loadEngine(page) {
   await page.goto('/');
   await page.evaluate(async () => {
     const { VisualFxEffect } =
-      await import('/__visual-test/js/visual-fx/effect.ts');
+      await import('/__visual-test/src/media/visual-fx/effect.ts');
     const { normalizeVisualConfig, VISUAL_SYSTEM_IDS } =
-      await import('/__visual-test/js/visual-fx/config.ts');
+      await import('/__visual-test/src/media/visual-fx/config.ts');
     window.visualTest = {
       VisualFxEffect,
       normalizeVisualConfig,

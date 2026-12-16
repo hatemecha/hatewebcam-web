@@ -1,6 +1,6 @@
 import { writable } from 'svelte/store';
 import { translateCurrent } from '../i18n/translate';
-import type { StatusType } from '../../../js/app/feedback.ts';
+import type { StatusType } from '../../presentation/feedback.ts';
 
 interface ProfileStatus {
   message: string;

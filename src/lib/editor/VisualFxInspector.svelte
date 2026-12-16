@@ -8,8 +8,8 @@
     VISUAL_SYSTEMS,
     type VisualMacros,
     type VisualTarget,
-  } from '../../../js/visual-fx/config.ts';
-  import type { VisualFxSession } from '../../../js/app/video-editor/visual-fx-session.ts';
+  } from '../../media/visual-fx/config.ts';
+  import type { VisualFxSession } from '../../app/video-editor/visual-fx-session.ts';
 
   let { session }: { session: VisualFxSession } = $props();
   const view = $derived(session.inspector);

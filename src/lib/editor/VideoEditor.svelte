@@ -7,7 +7,7 @@
   import Inspector from './Inspector.svelte';
   import type { ProjectActions } from './editor-state';
   import { transportPosition } from './transport-store';
-  import { formatDurationDetailed } from '../../../js/app/media-format.ts';
+  import { formatDurationDetailed } from '../../domain/media-format.ts';
 
   import type { WebcamControlsAdapter } from '../webcam/types';
 

@@ -27,15 +27,15 @@ Run one browser spec with `npx playwright test tests/browser/app-smoke.spec.mjs`
 
 - Entry flow. `index.html` loads `src/main.ts`, which mounts `src/App.svelte` and starts `WebcamApplication`. `SettingsStore`, `WebcamCamera`, `WebcamCapture`, `Detectors`, and `PreviewRenderer` own their respective resources and publish presentation state.
 - Svelte owns the controls, accessible state and localized copy. Canvas, WebGL, timeline drawing and pointer gestures stay in the typed render and interaction modules. Presentation state belongs in `src/lib/**`.
-- `js/app/editor-install.ts` creates a `VideoEditorSession` the first time Video is selected. The session owns the source URL, timeline, history, export and Visual FX. Keep value imports from the lazy entry out of the Webcam startup graph.
+- `src/app/editor-install.ts` creates a `VideoEditorSession` the first time Video is selected. The session owns the source URL, timeline, history, export and Visual FX. Keep value imports from the lazy entry out of the Webcam startup graph.
 - `tests/smoke-check.mjs` enforces TypeScript runtime modules, syntax, static asset contracts and the lazy entry. `npm test` uses `tsx` for Node tests that import runtime TypeScript.
 - There are no fetched HTML templates. `vendor/` and `css/` are copied to `dist/` by `scripts/copy-templates.mjs`, not by Vite. Add any new static top-level directory there.
 - Runtime dependencies must be vendored under `vendor/`. CSP blocks external origins, and the smoke check rejects CDN references (`cdn.jsdelivr.net`, `esm.sh`, `cdnjs.cloudflare.com`) plus the old `webm-muxer` dependency.
 - `vite.config.mjs` uses `base: './'` so the same build works locally and under the GitHub Pages subpath. Keep asset URLs relative.
-- Persisted state uses `localStorage` keys `hatewebcam_config` and `hatewebcam_profiles`. Settings migrations are one-shot flags in `js/app/webcam-settings.ts` (e.g. `forceMirrorDefaultV4`); add a new flag instead of silently changing existing defaults.
-- `subject-worker.ts` and `blob-tracking-worker.ts` are module workers. `js/workers/face-mesh-worker.ts` builds as a classic worker. Keep the worker URLs inline in their constructors so Vite bundles them, and update both endpoints of each typed protocol together.
+- Persisted state uses `localStorage` keys `hatewebcam_config` and `hatewebcam_profiles`. Settings migrations are one-shot flags in `src/domain/webcam-settings.ts` (e.g. `forceMirrorDefaultV4`); add a new flag instead of silently changing existing defaults.
+- `subject-worker.ts` and `blob-tracking-worker.ts` are module workers. `src/workers/face-mesh-worker.ts` builds as a classic worker. Keep the worker URLs inline in their constructors so Vite bundles them, and update both endpoints of each typed protocol together.
 - Face Mesh runs on the main thread by default. `globalThis.HATEWEBCAM_FACE_MESH_WORKER === true` enables the classic worker path, which falls back to the main thread if the vendored Face Mesh build cannot initialize its GL context.
-- `js/visual-fx/` is a six-pass WebGL feedback pipeline. Read `docs/visual-fx.md` before changing it; project schema is v2, Visual FX config is v4, and topology/state-reset behavior is contractual.
+- `src/media/visual-fx/` is a six-pass WebGL feedback pipeline. Read `docs/visual-fx.md` before changing it; project schema is v2, Visual FX config is v4, and topology/state-reset behavior is contractual.
 
 ## Testing and conventions
 

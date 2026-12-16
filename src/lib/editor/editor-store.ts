@@ -1,5 +1,5 @@
 import { readable, readonly, writable } from 'svelte/store';
-import type { EditorWorkspace } from '../../../js/app/video-editor/workspace.ts';
+import type { EditorWorkspace } from '../../app/video-editor/workspace.ts';
 import {
   getEditorUiState,
   subscribeEditorUiState,

@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import {
   getProcessingFrameDimensions,
   getPreviewFrameDimensions,
-} from '../js/preview-metrics.ts';
+} from '../src/presentation/preview-metrics.ts';
 import {
   calculateExportBitrate,
   calculateFrameDurationUs,
@@ -22,13 +22,13 @@ import {
   buildEditorExportPreflight,
   snapFrameRate,
   shouldAppendFinalFrame,
-} from '../js/video-export.ts';
-import { CameraManager } from '../js/core/camera-manager.ts';
-import { createFaceMesh } from '../js/effects/face-mesh-client.ts';
+} from '../src/media/video-export.ts';
+import { CameraManager } from '../src/media/camera-manager.ts';
+import { createFaceMesh } from '../src/media/effects/face-mesh-client.ts';
 import {
   classifyCameraError,
   getCameraStatePresentation,
-} from '../js/app/camera-state.ts';
+} from '../src/app/camera-state.ts';
 import {
   formatBytes,
   formatDuration,
@@ -40,75 +40,75 @@ import {
   pickSupportedMimeType,
   snapVideoSourceFps,
   timestamp,
-} from '../js/app/media-format.ts';
-import { VideoTimeline } from '../js/editor/video-timeline.ts';
-import { EditorHistory } from '../js/editor/editor-history.ts';
-import { BlobTracking } from '../js/effects/blob-tracking.ts';
-import { BlinkDetection } from '../js/effects/blink-detection.ts';
-import { FaceDetection } from '../js/effects/face-detection.ts';
-import { RENDER_PROFILES } from '../js/app/render-engine.ts';
-import { calculateTimelineTickInterval } from '../js/app/timeline-view.ts';
+} from '../src/domain/media-format.ts';
+import { VideoTimeline } from '../src/domain/editor/video-timeline.ts';
+import { EditorHistory } from '../src/domain/editor/editor-history.ts';
+import { BlobTracking } from '../src/media/effects/blob-tracking.ts';
+import { BlinkDetection } from '../src/media/effects/blink-detection.ts';
+import { FaceDetection } from '../src/media/effects/face-detection.ts';
+import { RENDER_PROFILES } from '../src/media/render-engine.ts';
+import { calculateTimelineTickInterval } from '../src/presentation/timeline-view.ts';
 import {
   DEFAULT_IMAGE_SETTINGS,
   PERFORMANCE_MODE_PRESETS,
   TIMELINE_TRACK_COUNT,
-} from '../js/app/constants.ts';
-import { EditAssistController } from '../js/app/edit-assist-controller.ts';
+} from '../src/domain/constants.ts';
+import { EditAssistController } from '../src/app/edit-assist-controller.ts';
 import {
   getEditorUiState,
   subscribeEditorUiState,
   updateEditorUiState,
 } from '../src/lib/editor/editor-state.ts';
-import { SettingsStore } from '../js/app/settings-store.ts';
-import { loadWebcamSettings } from '../js/app/webcam-settings.ts';
-import { Detectors } from '../js/app/detectors.ts';
-import { WebcamCamera } from '../js/app/webcam-camera.ts';
+import { SettingsStore } from '../src/app/settings-store.ts';
+import { loadWebcamSettings } from '../src/domain/webcam-settings.ts';
+import { Detectors } from '../src/media/detectors.ts';
+import { WebcamCamera } from '../src/app/webcam-camera.ts';
 import {
   TimelineEffects,
   automationIntensity,
   blendLook,
-} from '../js/app/video-editor/timeline-effects.ts';
-import { normalizeLookClipConfig } from '../js/app/video-editor/look-config.ts';
-import { VideoTransport } from '../js/app/video-editor/transport.ts';
-import { EditorProjects } from '../js/app/video-editor/projects.ts';
-import { PreviewRenderer } from '../js/app/preview-renderer.ts';
-import { VideoExporter } from '../js/app/video-editor/export.ts';
-import { applyEditorExportPreset } from '../js/app/export-settings.ts';
-import { EditorWorkspace } from '../js/app/video-editor/workspace.ts';
-import { TimelineView } from '../js/app/timeline-view.ts';
+} from '../src/app/video-editor/timeline-effects.ts';
+import { normalizeLookClipConfig } from '../src/app/video-editor/look-config.ts';
+import { VideoTransport } from '../src/app/video-editor/transport.ts';
+import { EditorProjects } from '../src/app/video-editor/projects.ts';
+import { PreviewRenderer } from '../src/presentation/preview-renderer.ts';
+import { VideoExporter } from '../src/app/video-editor/export.ts';
+import { applyEditorExportPreset } from '../src/domain/export-settings.ts';
+import { EditorWorkspace } from '../src/app/video-editor/workspace.ts';
+import { TimelineView } from '../src/presentation/timeline-view.ts';
 import {
   createDefaultVisualConfig,
   migrateProjectToV2,
   normalizeVisualConfig,
-} from '../js/visual-fx/config.ts';
-import { SubjectMotionAnalyzer } from '../js/subject/subject-motion.ts';
-import { createSeededRandom, seededInt } from '../js/subject/subject-prng.ts';
-import { VisualFxSession } from '../js/app/video-editor/visual-fx-session.ts';
+} from '../src/media/visual-fx/config.ts';
+import { SubjectMotionAnalyzer } from '../src/media/subject/subject-motion.ts';
+import { createSeededRandom, seededInt } from '../src/media/subject/subject-prng.ts';
+import { VisualFxSession } from '../src/app/video-editor/visual-fx-session.ts';
 import {
   SubjectMask,
   normalizeMaskBuffer,
   smoothMaskTemporal,
-} from '../js/subject/subject-mask.ts';
+} from '../src/media/subject/subject-mask.ts';
 import {
   buildLocalMotionRegions,
   getMotionAt,
   getStrongestMotionRegion,
-} from '../js/subject/subject-local-motion.ts';
+} from '../src/media/subject/subject-local-motion.ts';
 import {
   mapNormToCanvas,
   mapNormToSubjectSpace,
   getVideoDrawMetrics,
-} from '../js/subject/subject-frame-map.ts';
-import { SubjectAnalysisCache } from '../js/subject/subject-cache.ts';
+} from '../src/media/subject/subject-frame-map.ts';
+import { SubjectAnalysisCache } from '../src/media/subject/subject-cache.ts';
 import {
   SUBJECT_ANALYSIS_STATUS,
   SubjectAnalyzer,
-} from '../js/subject/subject-analyzer.ts';
-import { resolveSubjectAssetUrls } from '../js/subject/mediapipe-paths.ts';
+} from '../src/media/subject/subject-analyzer.ts';
+import { resolveSubjectAssetUrls } from '../src/media/subject/mediapipe-paths.ts';
 import {
   estimateTempoFromSamples,
   extractMediaAudioSamples,
-} from '../js/audio-tempo-analyzer.ts';
+} from '../src/media/audio-tempo-analyzer.ts';
 import {
   getShellState,
   subscribeShellState,

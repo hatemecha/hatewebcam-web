@@ -18,7 +18,7 @@ function listRuntimeFiles(dir) {
     .sort();
 }
 
-const runtimeFiles = [...listRuntimeFiles('js'), ...listRuntimeFiles('src')];
+const runtimeFiles = listRuntimeFiles('src');
 const javascriptFiles = runtimeFiles.filter((file) => !file.endsWith('.ts'));
 const htmlTemplateFiles = [
   'src/App.svelte',
@@ -157,7 +157,7 @@ for (const fragment of [
 const appSource = readFileSync(resolve(rootDir, 'src/main.ts'), 'utf8');
 if (
   !appSource.includes(
-    "import { WebcamApplication } from '../js/app/application.ts'",
+    "import { WebcamApplication } from './app/application.ts'",
   )
 ) {
   fail('main.ts must start the typed webcam application');
@@ -166,7 +166,7 @@ if (!appSource.includes('mount(App, {') || !html.includes('src/main.ts')) {
   fail('The application must mount the root Svelte component');
 }
 const applicationSource = readFileSync(
-  resolve(rootDir, 'js/app/application.ts'),
+  resolve(rootDir, 'src/app/application.ts'),
   'utf8',
 );
 if (
