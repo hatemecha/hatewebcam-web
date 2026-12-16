@@ -44,7 +44,7 @@ Run one browser spec with `npx playwright test tests/browser/app-smoke.spec.mjs`
 - Playwright uses a fake camera device. Visual snapshots live in `tests/browser/*-snapshots/`; default `maxDiffPixelRatio` is `0.07`. Do not delete snapshots to make a test pass.
 - `tests/browser/performance-budget.spec.mjs` enforces initial page weight/time budgets (total < 1.5 MB, scripts < 500 KB, largest resource < 700 KB). Avoid heavy runtime assets.
 - Spanish is the i18n source language. Message keys are the Spanish strings in `src/lib/i18n/catalog.ts`; English values are exact lookups. Svelte calls `m()`; imperative DOM code calls `translateCurrent()`. There is no DOM-walking translator. Dynamic sentences use `{placeholders}`. Persist `hatewebcam_locale`.
-- `js/` lint forbids `console.log` (`no-console` allows only `warn`/`error`). `npm run typecheck` checks Svelte and all own runtime TypeScript, including the three worker entry points with `tsconfig.workers.json`.
+- `src/` lint forbids `console.log` (`no-console` allows only `warn`/`error`). `npm run typecheck` checks Svelte and all own runtime TypeScript, including the three worker entry points with `tsconfig.workers.json`.
 - Manual performance/benchmark scripts (`tests/manual/`, `scripts/recording-benchmark.mjs`) are not part of CI; see `PERF.md`.
 - CI deploys `main` to GitHub Pages only after all checks pass.
 

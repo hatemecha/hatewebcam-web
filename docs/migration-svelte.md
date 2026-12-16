@@ -1,31 +1,93 @@
 # Migración a Svelte 5 y TypeScript estricto
 
-La migración se entregó en la rama `refactor/svelte-ui-migration`. El punto de partida de esta etapa fue `9e5093a`, con el editor montado en Svelte, catálogo ES/EN reactivo y 61 pruebas de Chromium.
+La migración está en `dev` y es la base del código actual. El código propio vive íntegro en `src/` (Svelte 5 y TypeScript estricto). `js/` ya no existe.
 
-## Arranque y propiedad del estado
+## Organización de `src/`
 
-- `index.html` carga `js/app.ts`. La entrada monta los componentes Svelte, conecta sus comandos tipados y arranca `WebcamApplication`. Las acciones que llegan mientras se cargan los ajustes se procesan al terminar la inicialización.
-- Se conservan las claves `hatewebcam_config`, `hatewebcam_profiles`, `hatewebcam_locale` y `hatewebcam-editor-layout`. `SettingsStore` guarda los ajustes, perfiles y tamaños de panel. `webcam-settings.ts` conserva los defaults y las migraciones que se ejecutan una vez.
-- `CameraManager` administra streams y permisos. `RecordingSession` y `PhotoCountdown` administran la captura. `RenderEngine` conserva los buffers y `PreviewRenderer` la cadencia de dibujo. Los controles Svelte se actualizan desde el estado de esos servicios.
-- Al entrar a Video se solicita `editor-install` y se crea una `VideoEditorSession`. La sesión posee la fuente y su URL, la timeline, el historial, Edit Assist, Visual FX y la exportación. Los cambios de modo comparten una carga pendiente. Un intento fallido libera esa carga para que el siguiente pueda reintentar.
-- Svelte renderiza los controles de captura, ajustes avanzados, transporte, inspector de clip, exportación y Visual FX. Canvas y WebGL siguen en los módulos de render. La posición del playhead y los gestos de arrastre se actualizan desde el transporte y la interacción de timeline.
-- La carga de proyectos acepta v1 y la escritura usa v2. Visual FX conserva su configuración v4. Al reemplazar la fuente o volver a Webcam se revoca la URL y se invalida el trabajo pendiente. Cerrar la aplicación libera también los listeners de ambos modos.
-- El código propio de `js/` y `src/` es TypeScript o Svelte. `tsconfig.json` comprueba la aplicación, y `tsconfig.workers.json` los tres workers con los tipos de Web Worker. Blob tracking y análisis de sujeto siguen como workers de módulo. Face Mesh conserva el worker clásico detrás de `HATEWEBCAM_FACE_MESH_WORKER` y el fallback al hilo principal.
+- `src/main.ts` y `src/App.svelte`: arranque, montaje de la raíz Svelte y cableado de adaptadores.
+- `src/lib/**`: presentación Svelte, stores reactivos y catálogo i18n.
+- `src/app/**`: composición y controladores (`WebcamApplication`, instalación diferida del editor, `VideoEditorSession`, workspace del timeline y sus módulos).
+- `src/domain/**`: modelos sin DOM (ajustes, timeline, historial, formatos, constantes).
+- `src/media/**`: cámara, captura, exportación, detectores, efectos, análisis de sujeto, Visual FX y render.
+- `src/presentation/**`: referencias DOM tipadas, canales de mensajes de estado, render de preview y timeline.
+- `src/workers/**`: entradas tipadas de los workers y sus protocolos.
+
+El editor sigue cargándose de forma diferida (`editor-install`). El arranque de Webcam no importa valores del editor.
+
+## Estado de la interfaz
+
+- Los mensajes de estado de captura y editor son canales observables (`src/presentation/status-channel.ts`). `StatusMessage.svelte` los renderiza con los mismos ids y clases que antes.
+- `dom.ts` ya no contiene un objeto gigante. `readWebcamDom()` resuelve la previsualización al arrancar. `readEditorDom(preview)` resuelve el timeline y el inspector cuando se instala el editor.
+- `EditorWorkspace` delega atajos de teclado (`editor-keyboard.ts`), redimensionado de paneles (`editor-splitters.ts`) y arrastre desde la paleta (`palette-drag.ts`). `effect-meta.ts` concentra la metadata de efectos.
+
+## Arranque y liberación de recursos
+
+- `WebcamApplication.start()` registra los listeners del ciclo de vida y los libera si `initializeWebcam` falla. El cierre del `AbortSignal` también libera la cámara, los detectores, el render y el editor si existe.
+- El orden de `initializeWebcam` deja para el final el arranque de cámara y detectores. Si un paso anterior falla, no empieza ningún trabajo de medios. La prueba `checkWebcamStartupFailureStartsNoMedia` protege ese orden.
+- Si el ciclo de vida ya fue abortado cuando termina de cargar el editor, la sesión no se crea.
+- El gestor de cámara usa un contador de peticiones: un `getUserMedia` que resuelve después de `stop()` descarta su stream.
+
+## Manipulación imperativa del DOM que se conserva
+
+Se mantiene porque depende de APIs imperativas o de bucles por frame; no tiene equivalente declarativo razonable:
+
+| Ámbito                               | Archivos                                                                                                                         | Motivo                                                                    |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Canvas 2D, WebGL y muestreo de color | `presentation/preview-renderer.ts`, `presentation/color-pick.ts`, `media/visual-fx/*`, `media/effects/*`, `app/visual-fx-lab.ts` | Dibujo por frame y lectura de píxeles.                                    |
+| Control de `HTMLMediaElement`        | `app/video-editor/transport.ts`, `video-file-source.ts`, `source-controller.ts`                                                  | La API de reproducción y seek es imperativa.                              |
+| Gestos de puntero del timeline       | `app/video-editor/timeline-interaction.ts`, `palette-drag.ts`, `editor-splitters.ts`                                             | Captura de puntero y geometría continua; el estado de clips ya es Svelte. |
+| Foco en modales                      | `lib/modals/focus-trap.ts`                                                                                                       | Gestión de foco que requiere acceso al nodo.                              |
+| Diagnóstico de exportación           | `app/perf-dev.ts`, `presentation/ui-helpers.ts`                                                                                  | Solo activo con flags de desarrollo.                                      |
+
+Los contenedores de los adaptadores de Svelte (`display: contents`) y las referencias `bind:this` no se modificaron.
+
+## Dependencias y seguridad
+
+- `npm audit` pasa con **0 vulnerabilidades** (incluidas las de desarrollo). Antes había 13 (1 crítica, 3 altas).
+- Correcciones aplicadas, sin `npm audit fix --force`:
+  - `vite` ^8.1.0 → ^8.4.4: corrige los avisos de `launch-editor` y del servidor de desarrollo (8.0.0–8.1.5). Solo afectaba a `npm run dev`.
+  - `typescript-eslint` ^8.72.2 → ^8.76.0 y `eslint` ^10.5.0 → ^10.17.0: corrigen `minimatch` y `typescript-estree`.
+  - `overrides.cross-spawn` ^7.1.2: corrige el aviso crítico de 7.0.0–7.1.0 que arrastraba `eslint`.
+- Ninguna dependencia de producción cambió.
+
+## Métricas del build (`npm run build`, sin comprimir / gzip)
+
+| Archivo                                               | Tamaño            | gzip     |
+| ----------------------------------------------------- | ----------------- | -------- |
+| `index-*.js` (entrada inicial)                        | 228,15 kB         | 64,54 kB |
+| `index-*.css`                                         | 203,79 kB         | 42,31 kB |
+| `editor-install-*.js` (diferido)                      | 123,96 kB         | 35,53 kB |
+| `playable-end-*.js` (chunk del editor)                | 100,45 kB         | 36,89 kB |
+| `subject-worker-*.js`                                 | 160,78 kB         | —        |
+| `effect-*.js`                                         | 49,28 kB          | 15,57 kB |
+| `blob-tracking-worker-*.js` / `face-mesh-worker-*.js` | 2,24 kB / 1,82 kB | —        |
+
+Antes de esta etapa: entrada 229,40 kB (64,71 kB gzip) y editor 125,31 kB. Las cifras de la migración anterior (227,45 kB y 126,09 kB) ya no reflejan el build.
+
+Los presupuestos de `tests/browser/performance-budget.spec.mjs` (total < 1,5 MB, scripts < 500 kB, mayor recurso < 700 kB) siguen pasando sin cambios.
 
 ## Verificación
 
-- Pasaron `format:check`, `lint`, `typecheck`, `npm test`, `test:browser -- --workers=2 --update-snapshots=none` y `build`.
-- Pasaron las 70 pruebas de Chromium. Cubren el arranque con una importación temprana, la recuperación de permisos de cámara, la alternancia Webcam ↔ Video, la liberación de streams, URLs, workers y listeners, la restauración de proyectos, la cancelación y la exportación WebM real. También pasaron la comparación con las capturas de referencia y las pruebas de WebGL.
-- Se sirvió `dist` localmente bajo `/hatewebcam-web/`. La carga inicial conserva los presupuestos de Playwright. Vite reportó 227,45 kB de JavaScript principal, 126,09 kB para la entrada diferida del editor y 203,67 kB de CSS. Estas cifras son tamaños de salida sin comprimir por archivo.
-- Con Playwright 1.61.1, Chromium 149.0.7827.55 y Firefox 151.0 arrancaron, abrieron el editor bajo demanda e importaron el WebM de prueba. Chromium también descargó un WebM válido bajo el subpath y verificó las rutas locales de estilos, Mediabunny, Face Mesh, WASM y los modelos de MediaPipe.
-- WebKit 26.5 en Windows arrancó y abrió el editor bajo demanda. La importación de WebM y H.264 MP4 desde archivo mostró el error de decodificación. El mismo binario leyó el MP4 por HTTP y devolvió `MEDIA_ERR_SRC_NOT_SUPPORTED` para el MP4 servido desde una URL `blob:` en un `<video>` nativo.
-- El workflow `verify` se ejecuta en `refactor/**`. La publicación a Pages queda reservada a pushes a `main`.
+Comandos ejecutados sobre el estado final:
 
-## Fase de consolidación (rama dev)
+- `npm run format:check`, `npm run lint`, `npm run typecheck`: sin errores ni avisos.
+- `npm test`: smoke, unitarias (incluye la prueba de arranque parcial) y Visual FX: pasan.
+- `npm run test:browser -- --workers=2 --update-snapshots=none` en Chromium: **70/70**. No se actualizó ninguna snapshot ni se cambió ningún presupuesto.
+- `npm run build`: correcto.
+- `npm audit` y `npm audit --omit=dev --audit-level=high`: 0 vulnerabilidades.
 
-- `index.html` contiene únicamente los metadatos, estilos y la entrada `src/main.ts`. `src/App.svelte` compone la interfaz; los adaptadores tipados conservan los comandos de los servicios multimedia.
-- Los indicadores de rendimiento y detección son hijos de CaptureBar. Los modales y los paneles forman parte del árbol Svelte. El inspector de Visual FX conserva su montaje diferido junto con la sesión del editor.
-- Los controles de efectos se renderizan en la ubicación correspondiente al modo, en vez de mover un nodo del DOM entre la barra lateral y el inspector. El estado sigue perteneciendo a los servicios y a los stores.
-- La timeline renderiza los clips, marcadores y regla temporal mediante Svelte. Los gestos publican una vista temporal del clip sin modificar el modelo hasta confirmar el arrastre. El transporte, la selección rectangular y las medidas de layout conservan las actualizaciones imperativas existentes.
-- Los mensajes de perfiles se conservan en un store reactivo para evitar referencias a nodos desmontados cuando cambia el modo.
-- La verificación de esta fase requiere ejecutar nuevamente las comprobaciones de Node, Playwright y los presupuestos de rendimiento; no reutilizar los resultados anteriores como validación de estos cambios.
+Firefox (Playwright 1.61, con preferencias de cámara falsa): 58/70 pasan. Los 12 fallos son:
+
+- 11 pruebas de snapshot visual sin línea base para Firefox (las bases están generadas solo para Chromium y no se generaron nuevas).
+- 1 de carga de assets de sujeto y 1 de grabación en blanco y negro, que tienen comportamiento distinto en Firefox sin resolver.
+
+WebKit no pudo ejecutarse. El host es Fedora 43 y el WebKit de Playwright espera las bibliotecas de Ubuntu 24.04 (`libicu` 74); el host solo tiene ICU 77 y no hay `sudo` disponible para instalar las dependencias. Queda sin verificar en este entorno.
+
+## Deuda arquitectónica restante
+
+- **Capa de adaptadores.** `src/lib/app-adapters.ts` y los objetos de `main.ts` (`whenAppReady(...)`) son el contrato tipado entre Svelte y los controladores. Es un cableado de unos 300 líneas. Reemplazarlo por acciones de store requiere cambiar las props de todos los componentes; es un refactor propio y no se hizo a medias.
+- **`EditorWorkspace`** sigue con ~1,4 mil líneas (clips, portapapeles, ajustes, historial). El siguiente corte natural es el portapapeles/historial y el panel de ajustes.
+- **Overlay de arrastre.** `timelineView.ensureDragGhost` crea el fantasma del arrastre fuera de Svelte. Podría pasar a un componente.
+- **Idioma de mensajes de estado.** Los mensajes se traducen al mostrarse (comportamiento previo). Un cambio de idioma no re-traduce el último mensaje visible.
+- **Snapshots solo para Chromium.** La cobertura visual de Firefox y WebKit requiere generar bases en esos navegadores, lo cual se decidió no hacer sin autorización.
+- **Tipos exportados sin consumo externo.** Se mantienen como contratos de módulo.
