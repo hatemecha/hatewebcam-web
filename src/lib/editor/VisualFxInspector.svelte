@@ -45,8 +45,8 @@
         >
       </div>
     {/if}
-    <div class="vfx-field-label">{m('Sistema')}</div>
-    <div class="vfx-preset-grid" role="group" aria-label={m('Sistema')}>
+    <div class="vfx-field-label">{m('Estilo')}</div>
+    <div class="vfx-preset-grid" role="group" aria-label={m('Estilo')}>
       {#each VISUAL_SYSTEM_IDS as id (id)}
         <button
           type="button"
@@ -174,7 +174,7 @@
             type="button"
             class="btn btn-compact"
             id="visual-restart"
-            title={m('Limpiar el estado de la simulación')}
+            title={m('Borra la memoria del efecto y arranca de cero')}
             onclick={() => session.restart()}>{m('Reiniciar')}</button
           >
         </div>
@@ -188,7 +188,7 @@
           checked={!$view.bypass}
           aria-checked={!$view.bypass}
           onchange={() => session.toggleBypass()}
-        /><span>{m('FX activo')}</span></label
+        /><span>{m('Efecto activo')}</span></label
       >
     </footer>
   </div>

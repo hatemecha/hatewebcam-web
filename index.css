@@ -6987,3 +6987,43 @@ button.timeline-track-label.is-active::before {
     opacity: 0.7;
   }
 }
+
+/* Small screens: keep the wordmark and tool names readable. */
+@media (max-width: 900px) {
+  .header-bar .logo,
+  body:not(.video-mode) .header-bar .logo,
+  body.video-mode .header-bar .logo {
+    font-size: 19px;
+    letter-spacing: 0.01em;
+  }
+
+  body.video-mode .video-tool-btn span,
+  .video-tool-btn span {
+    display: inline;
+  }
+}
+
+@media (max-width: 560px) {
+  .header-bar .logo,
+  body:not(.video-mode) .header-bar .logo,
+  body.video-mode .header-bar .logo {
+    font-size: 17px;
+  }
+
+  .header-links {
+    display: none;
+  }
+}
+
+/* Only the one main action per area is paper-filled. */
+#btnColorPick.btn.primary:not(.active) {
+  border-color: var(--border-light);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+#btnColorPick.btn.primary:not(.active):hover:not(:disabled) {
+  border-color: var(--text-muted);
+  background: var(--surface-3);
+}

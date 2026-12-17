@@ -194,7 +194,7 @@
             aria-expanded={hsvOpen}
             aria-controls="hsvAdvanced"
             onclick={() => (hsvOpen = !hsvOpen)}
-            >{m('Ajustes avanzados (HSV manual)')}</button
+            >{m('Afinar el color a mano')}</button
           >
           <div
             id="hsvAdvanced"
@@ -208,7 +208,7 @@
             {@render slider(
               'sldHMin',
               'valHMin',
-              'Tono mínimo (H)',
+              'Tono desde',
               blob.hsvMin[0],
               0,
               180,
@@ -221,7 +221,7 @@
             {@render slider(
               'sldSMin',
               'valSMin',
-              'Saturación mín. (S)',
+              'Intensidad desde',
               blob.hsvMin[1],
               0,
               255,
@@ -234,7 +234,7 @@
             {@render slider(
               'sldVMin',
               'valVMin',
-              'Brillo mínimo (V)',
+              'Luminosidad desde',
               blob.hsvMin[2],
               0,
               255,
@@ -247,7 +247,7 @@
             {@render slider(
               'sldHMax',
               'valHMax',
-              'Tono máximo (H)',
+              'Tono hasta',
               blob.hsvMax[0],
               0,
               180,
@@ -260,7 +260,7 @@
             {@render slider(
               'sldSMax',
               'valSMax',
-              'Saturación máx. (S)',
+              'Intensidad hasta',
               blob.hsvMax[1],
               0,
               255,
@@ -273,7 +273,7 @@
             {@render slider(
               'sldVMax',
               'valVMax',
-              'Brillo máx. (V)',
+              'Luminosidad hasta',
               blob.hsvMax[2],
               0,
               255,
@@ -346,7 +346,7 @@
           {@render slider(
             'sldBlobProcessScale',
             'valBlobProcessScale',
-            'Resolución de análisis (%)',
+            'Detalle del análisis (%)',
             Math.round(blob.processScale * 100),
             25,
             100,
@@ -494,7 +494,7 @@
             {@render slider(
               'sldFacePadding',
               'valFacePadding',
-              'Margen extra de censura (%)',
+              'Margen extra alrededor de la cara (%)',
               face.censorPaddingPercent,
               0,
               40,
@@ -607,7 +607,7 @@
           {@render slider(
             'sldFaceInterval',
             'valFaceInterval',
-            'Intervalo de análisis (ms)',
+            'Pausa entre análisis (ms)',
             face.processIntervalMs,
             16,
             120,
@@ -618,7 +618,7 @@
           {@render slider(
             'sldFaceSmoothing',
             'valFaceSmoothing',
-            'Suavizado del recuadro (%)',
+            'Movimiento suave del recuadro (%)',
             Math.round(face.boxSmoothing * 100),
             0,
             95,
@@ -629,7 +629,7 @@
           {@render slider(
             'sldFaceHold',
             'valFaceHold',
-            'Retención al perder cara (ms)',
+            'Seguir recordando la cara (ms)',
             face.detectionHoldMs,
             80,
             300,
@@ -677,7 +677,7 @@
           {@render slider(
             'sldBlinkInterval',
             'valBlinkInterval',
-            'Intervalo de análisis (ms)',
+            'Pausa entre análisis (ms)',
             blink.processIntervalMs,
             16,
             120,
@@ -688,7 +688,7 @@
           {@render slider(
             'sldBlinkClosedFrames',
             'valBlinkClosedFrames',
-            'Frames cerrados mínimos',
+            'Cuadros con ojos cerrados',
             blink.minClosedFrames,
             1,
             4,
@@ -699,7 +699,7 @@
           {@render slider(
             'sldBlinkSmoothing',
             'valBlinkSmoothing',
-            'Suavizado del párpado (%)',
+            'Suavizar el parpadeo (%)',
             Math.round(blink.earSmoothing * 100),
             0,
             90,

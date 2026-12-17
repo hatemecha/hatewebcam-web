@@ -55,7 +55,7 @@ export const englishMessages = {
   '¿Eliminar': 'Delete',
   'No se pudieron guardar los ajustes locales en este navegador.':
     'Local settings could not be saved in this browser.',
-  'Ocultar ajustes avanzados': 'Hide advanced settings',
+  'Menos ajustes': 'Fewer settings',
   'No hay perfiles guardados': 'There are no saved presets',
   'Perfiles guardados eliminados': 'Saved presets deleted',
   guardado: 'saved',
@@ -75,12 +75,12 @@ export const englishMessages = {
     'Raise this value if detection is too strict. Lower it if too much is detected.',
   'Estos controles permiten ajustar el rango de color manualmente usando el modelo HSV (Tono, Saturación, Brillo).':
     'These controls manually adjust the color range using the HSV model (Hue, Saturation, Value).',
-  'Tono mínimo (H)': 'Minimum hue (H)',
-  'Saturación mín. (S)': 'Minimum saturation (S)',
-  'Brillo mínimo (V)': 'Minimum value (V)',
-  'Tono máximo (H)': 'Maximum hue (H)',
-  'Saturación máx. (S)': 'Maximum saturation (S)',
-  'Brillo máx. (V)': 'Maximum value (V)',
+  'Tono desde': 'Hue from',
+  'Intensidad desde': 'Intensity from',
+  'Luminosidad desde': 'Brightness from',
+  'Tono hasta': 'Hue to',
+  'Intensidad hasta': 'Intensity to',
+  'Luminosidad hasta': 'Brightness to',
   'Cantidad y tamaño': 'Count and size',
   'Limitá cuántos objetos detectar y qué tan grandes deben ser para ser considerados.':
     'Limit how many objects are detected and how large they must be to count.',
@@ -90,26 +90,26 @@ export const englishMessages = {
     'Raise this value to clean up false detections or noise.',
   'Bajá la resolución de análisis si notás retraso. Subirla da más precisión, pero consume más CPU.':
     'Lower the analysis resolution if you notice lag. Raising it improves accuracy but uses more CPU.',
-  'Resolución de análisis (%)': 'Analysis resolution (%)',
+  'Detalle del análisis (%)': 'Analysis detail (%)',
   'Mostrar posición (X, Y)': 'Show position (X, Y)',
   'Tamaño del texto': 'Text size',
   'Activá recuadro, blur/pixelado o ambos a la vez sobre cada cara detectada.':
     'Enable a box, blur/pixelation, or both on every detected face.',
   'Máximo de caras a detectar': 'Maximum faces to detect',
   'Ej: Cliente VIP': 'E.g. VIP client',
-  'Margen extra de censura (%)': 'Extra censor padding (%)',
+  'Margen extra alrededor de la cara (%)': 'Extra margin around the face (%)',
   'Tamaño del pixelado': 'Pixelation size',
   'Menos suavizado y menos retención responden más rápido. Si vibra demasiado, subilos un poco.':
     'Less smoothing and hold respond faster. Raise them slightly if detection jitters.',
-  'Intervalo de análisis (ms)': 'Analysis interval (ms)',
-  'Retención al perder cara (ms)': 'Hold after losing face (ms)',
+  'Pausa entre análisis (ms)': 'Pause between analyses (ms)',
+  'Seguir recordando la cara (ms)': 'Keep remembering the face (ms)',
   'Detección de pestañeos': 'Blink detection',
   'Cuando cerrás un ojo, se dibujan líneas entre los objetos detectados. Necesitás tener el detector de objetos activado para ver las conexiones.':
     'When you close an eye, lines are drawn between detected objects. The object detector must be enabled to see the connections.',
   'Sensibilidad (cuanto más alto, más fácil detectar)':
     'Sensitivity (higher is easier to detect)',
-  'Frames cerrados mínimos': 'Minimum closed frames',
-  'Suavizado del párpado (%)': 'Eyelid smoothing (%)',
+  'Cuadros con ojos cerrados': 'Frames with eyes closed',
+  'Suavizar el parpadeo (%)': 'Smooth the blink (%)',
   'Revisá que estés sirviendo el proyecto desde localhost/https y que existan los templates.':
     'Make sure the project is served from localhost/https and that the templates exist.',
   'No se pudo iniciar HateWebcam': 'HateWebcam could not start',
@@ -396,12 +396,12 @@ export const englishMessages = {
   Coordenadas: 'Coordinates',
   'Texto del recuadro': 'Box label',
   'Ajustes avanzados': 'Advanced settings',
-  'Ajustes avanzados (HSV manual)': 'Advanced settings (HSV manual)',
-  'Calidad foto JPEG': 'JPEG photo quality',
+  'Afinar el color a mano': 'Fine-tune the color by hand',
+  'Calidad de la foto': 'Photo quality',
   'Formato de grabación': 'Recording format',
   'Automático (MP4 preferido)': 'Automatic (MP4 preferred)',
   'MP4 (si el navegador lo soporta)': 'MP4 (when supported)',
-  'Mejorador de calidad opcional': 'Optional quality enhancer',
+  'Mejorar nitidez al guardar': 'Sharpen when saving',
   'Sonido de obturador': 'Shutter sound',
   'Intensidad del mejorador': 'Enhancer strength',
   'Presets y filtros del clip LOOK seleccionado. Previsualizá moviendo el cursor dentro de su tramo.':
@@ -412,8 +412,8 @@ export const englishMessages = {
     'Customize the box, blur and label for the FACES clip. Detection turns on when the playhead enters its range.',
   'Ajustá el detector del clip OJOS. Se activa solo dentro de su tramo en la timeline.':
     'Configure the EYES clip detector. It activates only within its timeline range.',
-  'Las fotos se descargan en JPEG. La grabación de cámara intenta MP4 y, si no está disponible, usa WebM.':
-    'Photos download as JPEG. Camera recording tries MP4 and uses WebM when MP4 is unavailable.',
+  'Las fotos salen en JPEG. El video sale en MP4 si tu navegador puede y, si no, en WebM.':
+    'Photos are saved as JPEG. Video is saved as MP4 when your browser can, otherwise WebM.',
   'Aplica limpieza y nitidez extra al archivo final.':
     'Applies extra cleanup and sharpness to the final file.',
   'Aplica limpieza y nitidez extra al video exportado.':
@@ -426,13 +426,13 @@ export const englishMessages = {
     'Customize the look in real time. It also applies to photos and recordings.',
   'Personalizá el look que se aplica a la preview y a la exportación.':
     'Customize the look applied to the preview and export.',
-  'Guardá detectores, transforms y ajustes de imagen para reutilizarlos rápido.':
-    'Save detectors, transforms and image settings for quick reuse.',
+  'Guardá tus detectores, orientación y ajustes de imagen para reutilizarlos.':
+    'Save your detectors, orientation and image settings to reuse them.',
   'No cierres esta pestaña mientras se procesa el archivo.':
     'Do not close this tab while the file is being processed.',
   'Restablecer configuración de webcam': 'Reset webcam configuration',
   'Restablecer ajustes de imagen': 'Reset image settings',
-  'Calidad de salida': 'Output quality',
+  'Fotos y video': 'Photos and video',
   'Tipo de ajustes': 'Settings type',
   'Color visual del recuadro': 'Visible box color',
   'Paleta para el recuadro de color': 'Color box palette',
@@ -488,7 +488,7 @@ export const englishMessages = {
   media: 'medium',
   baja: 'low',
   Imagen: 'Image',
-  'Ajuste fino': 'Fine tuning',
+  'Color y luz': 'Color and light',
   'Ajustes guardados': 'Saved settings',
   Aspecto: 'Look',
   Ajustes: 'Settings',
@@ -558,7 +558,7 @@ export const englishMessages = {
   'Color encontrado': 'Color found',
   'Cancelar temporizador de foto': 'Cancel photo timer',
   'Grosor del recuadro': 'Box thickness',
-  'Suavizado del recuadro (%)': 'Box smoothing (%)',
+  'Movimiento suave del recuadro (%)': 'Smooth box movement (%)',
   'Color del recuadro de caras': 'Face box color',
   'Descargar foto': 'Download photo',
   'Descargar video': 'Download video',
@@ -667,7 +667,8 @@ export const englishMessages = {
   'Cargando detector de caras...': 'Loading face detector...',
   'Sin sujeto': 'No subject',
   'Carácter del giro': 'Spin character',
-  'Limpiar el estado de la simulación': 'Reset simulation state',
+  'Borra la memoria del efecto y arranca de cero':
+    'Clears the effect memory and starts fresh',
   'El píxel es material: una grilla que retiene y libera.':
     'Pixels are material: a grid that holds and releases.',
   'La imagen fluye a lo largo de un campo y colapsa en masas.':
@@ -701,7 +702,7 @@ export const englishMessages = {
   'Secciones del inspector': 'Inspector sections',
   'Fuera del clip.': 'Outside the clip.',
   'Ir al clip': 'Go to clip',
-  Sistema: 'System',
+  Estilo: 'Style',
   'Aplicar a': 'Apply to',
   Persona: 'Person',
   Fondo: 'Background',
@@ -718,7 +719,7 @@ export const englishMessages = {
   'Variación {number}': 'Variation {number}',
   Cambiar: 'Change',
   Reiniciar: 'Restart',
-  'FX activo': 'FX active',
+  'Efecto activo': 'Effect on',
   'Detecta pulsos aproximados para sincronizar efectos.':
     'Detects approximate beats to synchronize effects.',
   'Detector de caras': 'Face detector',
@@ -788,6 +789,8 @@ export const englishMessages = {
   'La exportación estable usa WebM sin audio.':
     'Stable export uses WebM without audio.',
   'Cámara {n}': 'Camera {n}',
+  'Más ajustes': 'More settings',
+  Orientación: 'Orientation',
 } as const;
 
 export type MessageKey = keyof typeof englishMessages;
