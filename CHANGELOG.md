@@ -4,8 +4,8 @@
 
 Rediseño visual y de lenguaje, sin cambios en el alcance del producto.
 
-- Nueva identidad "Hot Press": negro cálido, papel y un solo rojo. Se retiran viñetas, brillos y grano. Tipografías Archivo (títulos), Instrument Sans (interfaz) y DM Mono (datos), autoalojadas; reemplazan a IBM Plex.
-- Estados vacíos tipo afiche (título condensado, campo de puntos de semitono) y wordmark nuevo.
+- Nueva identidad "Hot Press": negro cálido, papel y un solo rojo. Se retiran viñetas, brillos y grano. Tipografías Geist y Geist Mono, autoalojadas; reemplazan a IBM Plex.
+- Estética técnica y editorial: wordmark `hatewebcam` solo tipográfico, títulos de sección en mono, estados vacíos de una sola frase. Se eliminan puntos, cuadrados y íconos decorativos, y se unifican los estados de botones (el hover de "Reintentar" ya es legible).
 - Etiqueta de caras: ahora es `Ninguna` / `Texto` / `Coordenadas`, y por defecto el recuadro queda sin etiqueta. Los ajustes y perfiles guardados con el antiguo "CARA" pasan a "Ninguna"; los textos propios se conservan.
 - Textos en lenguaje llano (por ejemplo "Sincronizar con la música", "Color y luz", "Fotos y video") y controles finos del ritmo plegados.
 - Editor: más aire entre grupos del panel de proyecto, pistas con nombres sin bordes pesados y acento rojo en la pista activa.

@@ -48,7 +48,7 @@ spacing:
 
 ## Overview
 
-**Creative North Star: "Hot Press"**
+**Creative North Star: "Technical Editorial"**
 
 The app is a dark control surface with the attitude of a screen-printed poster. Two inks on warm black: bone-white paper and one hot red. Type does the talking — a condensed, heavy display face for names and states, a plain humanist sans for everything you actually read, a mono for numbers.
 
@@ -72,15 +72,19 @@ Only red and black, plus paper. No second brand color.
 
 ## Typography
 
-Self-hosted from `vendor/fonts/` (all SIL OFL): **Archivo** (variable weight + width), **Instrument Sans** (variable), **DM Mono**.
+Self-hosted from `vendor/fonts/` (SIL OFL): **Geist** (language) and **Geist Mono** (labels, data).
 
-- **Display** (Archivo 850, width 68–75%, uppercase): wordmark, empty-state titles (`clamp(34px, 4.4vw, 60px)`, leading 0.95), section titles (16px, +0.03em), timeline track names.
-- **UI** (Instrument Sans 12.5–13.5px): buttons, labels, help. Word spacing is opened slightly (`0.06em`) because the face sets tight.
-- **Data** (DM Mono 11px): timecodes, file details, numeric readouts. Selects and normal text inputs use the UI face, not mono.
+- **Wordmark:** `hatewebcam`, Geist 600, lowercase, -0.03em. No dot, no mark.
+- **Empty-state titles:** Geist 500, `clamp(28px, 3.4vw, 44px)`, -0.035em, sentence case.
+- **Section titles:** Geist Mono 11px, uppercase, +0.08em, secondary color. No marker.
+- **Controls / help:** Geist 12.5–13.5px.
+- **Data and captions** (timecode, track names, field captions): Geist Mono 10.5–11px.
 
-**The Plain Words Rule.** A label says what the control does for the person, not how it works. "Fluidez / Detalle", not "intervalo de análisis"; "Color y luz", not "ajuste fino"; "Sincronizar con la música", not "Edit Assist". Low-level sliders keep their unit but get a human name, and anything a typical user will not touch lives inside a fold.
+**The No Ornament Rule.** A mark that does not carry state is removed: no dots, marker squares, icon tiles or halftone fields. Icons that repeat a button's text are hidden; icon-only buttons keep theirs.
 
-**The Readable Label Rule.** No functional label under 11px.
+**The Plain Words Rule.** A label says what the control does for the person, not how it works.
+
+**The Readable Label Rule.** No functional label under 10.5px.
 
 ## Layout
 
@@ -94,11 +98,11 @@ Self-hosted from `vendor/fonts/` (all SIL OFL): **Archivo** (variable weight + w
 - **Buttons:** default = `surface-2` + `border-light`; primary = paper + ink; disabled never looks like an enabled primary.
 - **Segmented control** (`.seg` / `.seg-btn`): the single pattern for "pick one of a few" (face label mode, looks). Active = paper fill.
 - **Fold** (`details.fold`): plain-language summary, fine controls inside. Used for beat-sync fine tuning.
-- **Section title:** display face, 6px red square marker.
-- **Dot loaders** (`.dot-loader`, `.dot-loader-lg`): one element, a dot grid revealed by a moving mask. Sweep for inline/busy buttons, ripple for full-stage waits. Static under `prefers-reduced-motion`.
-- **Empty states:** poster composition — huge condensed title, one primary action, a local-processing note, and a red halftone field rising from the bottom edge.
+- **Section title:** mono caption, no marker.
+- **Dot loaders** (`.dot-loader`): the only dot motif, and only while something is busy.
+- **Empty states:** one large sentence-case title, one line of help, one primary action, a local-processing note. Nothing else.
 - **Face label:** `Ninguna` (default, bare box) / `Texto` / `Coordenadas`. The text field only appears for `Texto`.
-- **Timeline:** quiet track labels in the display face, a 3px red bar on the active one; the playhead is a 1px line with a paper cap.
+- **Timeline:** mono track labels, a 3px red bar on the active one; the playhead is a 1px line with a paper cap.
 
 ## Do's and Don'ts
 

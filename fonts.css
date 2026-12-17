@@ -1,37 +1,15 @@
-/* Self-hosted typefaces (all SIL OFL 1.1; see vendor/fonts/OFL-*.txt). */
-
-/* Display: Archivo with width axis (62–125) for condensed poster headings. */
+/* Self-hosted typefaces (SIL OFL 1.1; see vendor/fonts/OFL-*.txt). */
 @font-face {
-  font-family: 'Archivo';
-  src: url('vendor/fonts/archivo-latin-wdth.woff2') format('woff2');
+  font-family: 'Geist';
+  src: url('vendor/fonts/geist-latin-wght.woff2') format('woff2');
   font-weight: 100 900;
-  font-stretch: 62% 125%;
   font-style: normal;
   font-display: swap;
 }
-
-/* Interface text. */
 @font-face {
-  font-family: 'Instrument Sans';
-  src: url('vendor/fonts/instrument-sans-latin-wght.woff2') format('woff2');
-  font-weight: 400 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-/* Numbers, timecodes, small technical labels. */
-@font-face {
-  font-family: 'DM Mono';
-  src: url('vendor/fonts/dm-mono-latin-400.woff2') format('woff2');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'DM Mono';
-  src: url('vendor/fonts/dm-mono-latin-500.woff2') format('woff2');
-  font-weight: 500;
+  font-family: 'Geist Mono';
+  src: url('vendor/fonts/geist-mono-latin-wght.woff2') format('woff2');
+  font-weight: 100 900;
   font-style: normal;
   font-display: swap;
 }

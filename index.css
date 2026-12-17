@@ -58,13 +58,12 @@
   --space-section-y: 18px;
   --space-section-x: 18px;
 
-  --display: 'Archivo', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif;
-  --sans:
-    'Instrument Sans', 'Segoe UI Variable Text', 'Segoe UI', Helvetica, Arial,
+  --display:
+    'Geist', 'Segoe UI Variable Display', 'Segoe UI', Helvetica, Arial,
     sans-serif;
-  --mono:
-    'DM Mono', 'Cascadia Mono', 'Segoe UI Mono', Consolas, 'Courier New',
-    monospace;
+  --sans:
+    'Geist', 'Segoe UI Variable Text', 'Segoe UI', Helvetica, Arial, sans-serif;
+  --mono: 'Geist Mono', 'Cascadia Mono', 'Segoe UI Mono', Consolas, monospace;
   --grain: linear-gradient(
     transparent,
     transparent
@@ -6699,10 +6698,6 @@ body.is-resizing-editor .editor-splitter::after {
    Refresh: type, rhythm and editor surfaces
    ========================================================================== */
 
-body {
-  word-spacing: 0.06em;
-}
-
 /* Selects are controls, not data: set them in the UI face. */
 .select-wrapper select,
 .compact-select-wrapper select,
@@ -7027,4 +7022,276 @@ button.timeline-track-label.is-active::before {
 #btnColorPick.btn.primary:not(.active):hover:not(:disabled) {
   border-color: var(--text-muted);
   background: var(--surface-3);
+}
+
+/* ==========================================================================
+   Refresh v2 — "Technical editorial"
+   Geist for language, Geist Mono for labels and data. Mixed case, tight
+   tracking, hairlines instead of ornaments. No dots, tiles or marker squares:
+   if a mark does not carry state, it is removed.
+   ========================================================================== */
+
+body {
+  font-size: 13px;
+  letter-spacing: -0.003em;
+  font-feature-settings: 'ss01', 'cv11';
+}
+
+/* Wordmark: set, not drawn. */
+.header-bar .logo,
+body:not(.video-mode) .header-bar .logo,
+body.video-mode .header-bar .logo {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 600;
+  font-stretch: 100%;
+  letter-spacing: -0.03em;
+  text-transform: lowercase;
+}
+.header-bar .logo::before,
+.header-bar .logo::after,
+body:not(.video-mode) .header-bar .logo::before,
+body.video-mode .header-bar .logo::before {
+  display: none;
+  content: none;
+}
+
+/* Section titles: quiet mono caption + hairline. No markers. */
+body:not(.video-mode) .section-title::before,
+.video-inspector-panel .section-title::before {
+  display: none;
+  content: none;
+}
+.section-title,
+body:not(.video-mode) .section-title,
+.video-inspector-panel .section-title {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin: 0 0 14px;
+  color: var(--text-secondary);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  font-stretch: 100%;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Empty states: large, light, sentence case. */
+.camera-state-title,
+.preview-import-title {
+  margin: 0 0 14px;
+  font-family: var(--display);
+  font-size: clamp(28px, 3.4vw, 44px);
+  font-weight: 500;
+  font-stretch: 100%;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  text-transform: none;
+  text-wrap: balance;
+}
+.camera-state-message,
+.preview-import-hint {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+/* Remove ornaments: halftone field, state icon, import tile, chip dots. */
+.preview-placeholder:not(.is-solid)::before,
+.preview-import-icon,
+.preview-placeholder-camera > i,
+.detector-chip::before {
+  display: none;
+}
+.empty-state-footer i {
+  display: none;
+}
+.empty-state-footer {
+  margin-top: 28px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* Icons that merely repeat the button text go away. Icon-only buttons stay. */
+.btn:not(.btn-icon) > i,
+.timeline-palette-chip > i,
+.toggle-btn-leading > i,
+.mode-tab > i {
+  display: none;
+}
+.btn:not(.btn-icon) {
+  gap: 0;
+}
+.detector-chip {
+  gap: 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+.detector-chip + .detector-chip::before {
+  display: none;
+}
+
+/* Detector rows: checkbox aligned to the first text line. */
+.detector-unit .checkbox-group {
+  align-items: center;
+}
+.detector-desc {
+  padding-left: 26px;
+}
+
+/* Small caps labels in the mono face. */
+.quick-chip-label,
+.detector-unit .quick-chip-label,
+.capture-action-label {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.capture-action-label {
+  color: var(--text-secondary);
+}
+
+/* Timeline names follow the same caption style. */
+.timeline-track-label,
+button.timeline-track-label {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  font-stretch: 100%;
+  letter-spacing: 0.08em;
+}
+.timeline-palette-label {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Header controls. */
+.mode-switch {
+  padding: 2px;
+  border-color: var(--border);
+}
+.mode-tab {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+/* ---- Buttons: one explicit state table (replaces the layered rules) ---- */
+.btn {
+  background: var(--surface-2);
+  border: 1px solid var(--border-light);
+  color: var(--text-primary);
+}
+.btn:hover:not(:disabled) {
+  background: var(--surface-3);
+  border-color: var(--text-muted);
+  color: var(--text-primary);
+}
+.btn:active:not(:disabled) {
+  background: var(--surface-1);
+}
+.btn.primary,
+.preview-placeholder-view .camera-state-action {
+  background: var(--paper);
+  border-color: var(--paper);
+  color: var(--ink);
+}
+.btn.primary:hover:not(:disabled),
+.preview-placeholder-view .camera-state-action:hover:not(:disabled) {
+  background: #fff;
+  border-color: #fff;
+  color: var(--ink);
+}
+.btn.primary:active:not(:disabled),
+.preview-placeholder-view .camera-state-action:active:not(:disabled) {
+  background: var(--text-secondary);
+  border-color: var(--text-secondary);
+  color: var(--ink);
+}
+/* Error states: outlined in red, filled on hover with readable text. */
+.preview-placeholder-camera[data-state='denied'] .camera-state-action,
+.preview-placeholder-camera[data-state='missing'] .camera-state-action,
+.preview-placeholder-camera[data-state='busy'] .camera-state-action,
+.preview-placeholder-camera[data-state='unsupported'] .camera-state-action,
+.preview-placeholder-camera[data-state='unknown'] .camera-state-action {
+  background: transparent;
+  border-color: var(--text-muted);
+  color: var(--text-primary);
+}
+.preview-placeholder-camera[data-state='denied']
+  .camera-state-action:hover:not(:disabled),
+.preview-placeholder-camera[data-state='missing']
+  .camera-state-action:hover:not(:disabled),
+.preview-placeholder-camera[data-state='busy']
+  .camera-state-action:hover:not(:disabled),
+.preview-placeholder-camera[data-state='unsupported']
+  .camera-state-action:hover:not(:disabled),
+.preview-placeholder-camera[data-state='unknown']
+  .camera-state-action:hover:not(:disabled) {
+  background: var(--paper);
+  border-color: var(--paper);
+  color: var(--ink);
+}
+.btn.danger:hover:not(:disabled) {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--ink);
+}
+.btn:disabled {
+  background: transparent;
+  color: var(--text-muted);
+  border-color: var(--border);
+}
+
+.timeline-snap-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+.timeline-snap-toggle input {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  border: 1px solid var(--border-light);
+  border-radius: 3px;
+  background: var(--surface-2);
+}
+.timeline-snap-toggle input:checked {
+  border-color: var(--brand);
+  background: var(--brand);
+}
+.timeline-snap-toggle input:checked::after {
+  content: '';
+  width: 4px;
+  height: 7px;
+  border: solid #fff;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-0.5px) rotate(45deg);
+}
+
+/* Status bar: never clip its line, and stay quiet when empty. */
+.preview-status-bar {
+  min-height: 38px;
+  line-height: 1.4;
+  overflow: visible;
+}
+
+/* A thin red rule is the only ornament: active inspector tab and header base. */
+.header-bar {
+  border-bottom-color: var(--border);
 }
