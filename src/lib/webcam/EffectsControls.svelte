@@ -5,7 +5,7 @@
   import { captureChrome } from '../capture/session-store';
   import AdvancedDetectorOptions from './AdvancedDetectorOptions.svelte';
   import { colorPickFeedback } from './color-pick-feedback.ts';
-  import { PALETTE_COLORS } from './panel-state';
+  import { FACE_LABEL_MODE_OPTIONS, PALETTE_COLORS } from './panel-state';
   import { webcamPanel } from './panel-store';
   import type { WebcamControlsAdapter } from './types';
 
@@ -199,7 +199,9 @@
 </div>
 
 <div class="panel-section detectors-section">
-  <div class="section-title detectors-section-title">{m('Detectores')}</div>
+  <div class="section-title detectors-section-title">
+    <i class="fa-solid fa-scan-face" aria-hidden="true"></i>{m('Detectores')}
+  </div>
   <div
     class={[
       'detector-unit',
@@ -230,7 +232,8 @@
             onchange={(event) =>
               adapter.toggleDetector('blob', checkedValue(event))}
           />
-          <span>Color</span>
+          <i class="fa-solid fa-droplet detector-ico" aria-hidden="true"
+          ></i><span>Color</span>
         </label>
       </div>
       <span class="detector-desc"
@@ -314,7 +317,8 @@
             onchange={(event) =>
               adapter.toggleDetector('face', checkedValue(event))}
           />
-          <span>{m('Caras')}</span>
+          <i class="fa-solid fa-scan-face detector-ico" aria-hidden="true"
+          ></i><span>{m('Caras')}</span>
         </label>
       </div>
       <span class="detector-desc"
@@ -378,17 +382,44 @@
             />
           </label>
         </div>
-        <label
+        <div
           class={['quick-text-field', { hidden: !panel.showFaceBoxVisuals }]}
           id="faceQuickLabelWrap"
         >
-          <span class="quick-chip-label">{m('Etiqueta')}</span>
+          <span class="quick-chip-label" id="faceLabelModeTitle"
+            >{m('Etiqueta sobre el recuadro')}</span
+          >
+          <div
+            class="seg"
+            role="radiogroup"
+            aria-labelledby="faceLabelModeTitle"
+          >
+            {#each FACE_LABEL_MODE_OPTIONS as mode (mode.id)}
+              <button
+                type="button"
+                role="radio"
+                class={[
+                  'seg-btn',
+                  { 'is-active': panel.faceLabelMode === mode.id },
+                ]}
+                data-label-mode={mode.id}
+                aria-checked={panel.faceLabelMode === mode.id}
+                onclick={() => adapter.setFaceLabelMode(mode.id)}
+                >{m(mode.label)}</button
+              >
+            {/each}
+          </div>
           <input
             type="text"
             id="inpFaceQuickLabel"
-            class="text-input compact-text-input"
+            class={[
+              'text-input',
+              'compact-text-input',
+              { hidden: panel.faceLabelMode !== 'text' },
+            ]}
             maxlength="28"
             placeholder={m('Texto del recuadro')}
+            aria-label={m('Texto del recuadro')}
             value={panel.faceLabel}
             disabled={!panel.showFaceBoxVisuals}
             oninput={(event) =>
@@ -400,7 +431,7 @@
                 (event.currentTarget as HTMLInputElement).value,
               )}
           />
-        </label>
+        </div>
       </div>
     </div>
   </div>
@@ -436,7 +467,9 @@
             onchange={(event) =>
               adapter.toggleDetector('blink', checkedValue(event))}
           />
-          <span>{m('Pestañeos')}</span>
+          <i class="fa-solid fa-eye detector-ico" aria-hidden="true"></i><span
+            >{m('Pestañeos')}</span
+          >
         </label>
       </div>
       <span class="detector-desc"
@@ -459,9 +492,7 @@
       <i class="fa-solid fa-sliders"></i>
       <span class="toggle-copy">
         <span id="advancedToggleLabel">
-          {panel.advancedOpen
-            ? m('Ocultar ajustes avanzados')
-            : m('Ajustes avanzados')}
+          {panel.advancedOpen ? m('Menos ajustes') : m('Más ajustes')}
         </span>
         <small>{m('Calidad, imagen, perfiles y diagnóstico.')}</small>
       </span>
@@ -477,11 +508,11 @@
   <div class={['panel-section', 'adjust-webcam-only', { hidden: videoMode }]}>
     <div class="section-title">
       <i class="fa-solid fa-film"></i>
-      {m('Calidad de salida')}
+      {m('Fotos y video')}
     </div>
     <div class="help-text photo-only">
       {m(
-        'Las fotos se descargan en JPEG. La grabación de cámara intenta MP4 y, si no está disponible, usa WebM.',
+        'Las fotos salen en JPEG. El video sale en MP4 si tu navegador puede y, si no, en WebM.',
       )}
     </div>
     <div class={['help-text', 'video-only', { hidden: !videoMode }]}>
@@ -490,7 +521,7 @@
     {@render slider(
       'sldJpegQuality',
       'valJpegQuality',
-      'Calidad foto JPEG',
+      'Calidad de la foto',
       60,
       100,
       panel.image.jpegQuality,
@@ -525,7 +556,7 @@
         disabled={$captureChrome.lockCaptureSettings}
         onchange={(event) => adapter.setQualityEnhancer(checkedValue(event))}
       />
-      <span>{m('Mejorador de calidad opcional')}</span>
+      <span>{m('Mejorar nitidez al guardar')}</span>
     </label>
     <label class="checkbox-group photo-only">
       <input
@@ -577,7 +608,7 @@
   >
     <div class="section-title">
       <i class="fa-solid fa-image"></i>
-      {m('Imagen')}
+      {m('Orientación')}
     </div>
     <div class={['help-text', 'webcam-only', { hidden: videoMode }]}>
       {m('Ajustá orientación y encuadre de la cámara.')}
@@ -632,7 +663,7 @@
   >
     <div class="section-title accent">
       <i class="fa-solid fa-screwdriver-wrench"></i>
-      {m('Ajuste fino')}
+      {m('Color y luz')}
     </div>
     <div class={['help-text', 'webcam-only', { hidden: videoMode }]}>
       {m(
@@ -758,7 +789,7 @@
     </div>
     <div class="help-text">
       {m(
-        'Guardá detectores, transforms y ajustes de imagen para reutilizarlos rápido.',
+        'Guardá tus detectores, orientación y ajustes de imagen para reutilizarlos.',
       )}
     </div>
     <div class="profile-row">

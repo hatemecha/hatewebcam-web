@@ -17,6 +17,7 @@ export interface MobileHudAdapter extends CaptureBarAdapter {
   setFaceVisual(kind: FaceVisualKind, checked: boolean): void;
   setFaceLabel(value: string): void;
   commitFaceLabel(value: string): void;
+  setFaceLabelMode(value: string): void;
   applyPreset(name: string): void;
 }
 

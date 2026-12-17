@@ -10,6 +10,7 @@ import {
   normalizeCaptureTimerSeconds,
   normalizeFaceVisualFlags,
   normalizeFaceLabel,
+  normalizeFaceLabelMode,
   normalizeHexColor,
   oneOf,
   readImageSettings,
@@ -245,7 +246,8 @@ export class WebcamPreferences {
       faceColor: quick.faceBoxColor || '#ff2222',
       faceShowBox: !!faceFlags.showBox,
       faceShowBlur: !!faceFlags.showBlur,
-      faceLabel: quick.faceLabelText || 'CARA',
+      faceLabel: quick.faceLabelText,
+      faceLabelMode: quick.faceLabelMode,
       image: {
         blackAndWhite: !!image.blackAndWhite,
         exposure: readPanelNumber(image.exposure, 0),
@@ -401,6 +403,7 @@ export class WebcamPreferences {
       this.host.detectors.face.setConfig({
         boxColor: this.host.quickDetectorSettings.faceBoxColor,
         labelText: this.host.quickDetectorSettings.faceLabelText,
+        labelMode: this.host.quickDetectorSettings.faceLabelMode,
         showBox: this.host.quickDetectorSettings.faceShowBox,
         showBlur: this.host.quickDetectorSettings.faceShowBlur,
         pixelationCellSize:
@@ -423,6 +426,8 @@ export class WebcamPreferences {
       this.host.quickDetectorSettings.faceLabelText = normalizeFaceLabel(
         this.host.detectors.face.labelText,
       );
+      this.host.quickDetectorSettings.faceLabelMode =
+        this.host.detectors.face.labelMode;
       this.host.quickDetectorSettings.faceShowBox =
         this.host.detectors.face.showBox !== false;
       this.host.quickDetectorSettings.faceShowBlur =
@@ -673,9 +678,18 @@ export class WebcamPreferences {
 
   setQuickFaceLabel(value: string) {
     const next = String(value || '').slice(0, 28);
-    this.host.quickDetectorSettings.faceLabelText = next || 'CARA';
+    this.host.quickDetectorSettings.faceLabelText = next;
     if (this.host.detectors.face) this.host.detectors.face.labelText = next;
     this.scheduleSaveQuickDetectorSettings();
+    this.scheduleSaveActiveEffectSettings();
+    this.publishWebcamPanel();
+  }
+
+  setQuickFaceLabelMode(value: string) {
+    const mode = normalizeFaceLabelMode(value);
+    this.host.quickDetectorSettings.faceLabelMode = mode;
+    if (this.host.detectors.face) this.host.detectors.face.labelMode = mode;
+    this.saveQuickDetectorSettings();
     this.scheduleSaveActiveEffectSettings();
     this.publishWebcamPanel();
   }

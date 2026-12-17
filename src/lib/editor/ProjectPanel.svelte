@@ -30,7 +30,9 @@
   hidden={$editorState.inspectorTab !== 'project'}
 >
   <div class="panel-section video-import-section">
-    <div class="section-title">{m('Archivo de video')}</div>
+    <div class="section-title">
+      <i class="fa-solid fa-film" aria-hidden="true"></i>{m('Archivo de video')}
+    </div>
     <div class="help-text" id="videoProjectHelp">
       {m(
         $editorState.hasSource
@@ -128,10 +130,8 @@
       hiddenWhenEmpty
     />
     <div class="video-project-advanced">
-      <div class="spacer-8"></div>
-      <EditAssistPanel />
-      <div class="spacer-8"></div>
-      <ExportPanel {projects} />
+      <section class="inspector-group"><EditAssistPanel /></section>
+      <section class="inspector-group"><ExportPanel {projects} /></section>
     </div>
   </div>
 </div>

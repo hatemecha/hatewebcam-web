@@ -29,6 +29,7 @@ export interface WebcamControlsAdapter {
   setFaceColor(color: string): void;
   setFaceLabel(value: string): void;
   commitFaceLabel(value: string): void;
+  setFaceLabelMode(value: string): void;
   setFaceVisual(kind: FaceVisualKind, checked: boolean): void;
   pickColor(target?: ColorPickTarget): void;
   setDetectorOptions(...update: DetectorUpdate): void;

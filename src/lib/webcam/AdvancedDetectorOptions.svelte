@@ -3,7 +3,10 @@
   import { isMessageKey } from '../i18n/translate.ts';
   import { m } from '../i18n/text.svelte.ts';
   import { colorPickFeedback } from './color-pick-feedback.ts';
-  import type { WebcamPanelState } from './panel-state.ts';
+  import {
+    FACE_LABEL_MODE_OPTIONS,
+    type WebcamPanelState,
+  } from './panel-state.ts';
   import type { FaceVisualKind, WebcamControlsAdapter } from './types.ts';
 
   let {
@@ -85,7 +88,9 @@
     {@const blob = options.blob}
     <div class="panel-section fade-in">
       <div class="section-title accent">
-        {m('Detector de objetos por color')}
+        <i class="fa-solid fa-droplet" aria-hidden="true"></i>{m(
+          'Detector de objetos por color',
+        )}
       </div>
       <div class="effect-config">
         <div class="config-block">
@@ -191,7 +196,7 @@
             aria-expanded={hsvOpen}
             aria-controls="hsvAdvanced"
             onclick={() => (hsvOpen = !hsvOpen)}
-            >{m('Ajustes avanzados (HSV manual)')}</button
+            >{m('Afinar el color a mano')}</button
           >
           <div
             id="hsvAdvanced"
@@ -205,7 +210,7 @@
             {@render slider(
               'sldHMin',
               'valHMin',
-              'Tono mínimo (H)',
+              'Tono desde',
               blob.hsvMin[0],
               0,
               180,
@@ -218,7 +223,7 @@
             {@render slider(
               'sldSMin',
               'valSMin',
-              'Saturación mín. (S)',
+              'Intensidad desde',
               blob.hsvMin[1],
               0,
               255,
@@ -231,7 +236,7 @@
             {@render slider(
               'sldVMin',
               'valVMin',
-              'Brillo mínimo (V)',
+              'Luminosidad desde',
               blob.hsvMin[2],
               0,
               255,
@@ -244,7 +249,7 @@
             {@render slider(
               'sldHMax',
               'valHMax',
-              'Tono máximo (H)',
+              'Tono hasta',
               blob.hsvMax[0],
               0,
               180,
@@ -257,7 +262,7 @@
             {@render slider(
               'sldSMax',
               'valSMax',
-              'Saturación máx. (S)',
+              'Intensidad hasta',
               blob.hsvMax[1],
               0,
               255,
@@ -270,7 +275,7 @@
             {@render slider(
               'sldVMax',
               'valVMax',
-              'Brillo máx. (V)',
+              'Luminosidad hasta',
               blob.hsvMax[2],
               0,
               255,
@@ -343,7 +348,7 @@
           {@render slider(
             'sldBlobProcessScale',
             'valBlobProcessScale',
-            'Resolución de análisis (%)',
+            'Detalle del análisis (%)',
             Math.round(blob.processScale * 100),
             25,
             100,
@@ -431,7 +436,11 @@
   {#if options.face}
     {@const face = options.face}
     <div class="panel-section fade-in">
-      <div class="section-title accent">{m('Detector de caras')}</div>
+      <div class="section-title accent">
+        <i class="fa-solid fa-scan-face" aria-hidden="true"></i>{m(
+          'Detector de caras',
+        )}
+      </div>
       <div class="effect-config">
         <div class="config-block">
           <div class="config-block-title">{m('Configuración')}</div>
@@ -491,7 +500,7 @@
             {@render slider(
               'sldFacePadding',
               'valFacePadding',
-              'Margen extra de censura (%)',
+              'Margen extra alrededor de la cara (%)',
               face.censorPaddingPercent,
               0,
               40,
@@ -505,12 +514,31 @@
           <div id="faceBoxControls" class:hidden={!face.showBox}>
             <div class="slider-group">
               <div class="slider-label">
-                <span>{m('Texto del recuadro')}</span>
+                <span>{m('Etiqueta sobre el recuadro')}</span>
+              </div>
+              <div
+                class="seg"
+                role="radiogroup"
+                aria-label={m('Etiqueta sobre el recuadro')}
+              >
+                {#each FACE_LABEL_MODE_OPTIONS as mode (mode.id)}
+                  <button
+                    type="button"
+                    role="radio"
+                    class={[
+                      'seg-btn',
+                      { 'is-active': face.labelMode === mode.id },
+                    ]}
+                    aria-checked={face.labelMode === mode.id}
+                    onclick={() => adapter.setFaceLabelMode(mode.id)}
+                    >{m(mode.label)}</button
+                  >
+                {/each}
               </div>
               <input
                 type="text"
                 id="inpFaceLabel"
-                class="text-input"
+                class={['text-input', { hidden: face.labelMode !== 'text' }]}
                 maxlength="28"
                 placeholder={m('Ej: Cliente VIP')}
                 aria-label={m('Texto del recuadro')}
@@ -585,7 +613,7 @@
           {@render slider(
             'sldFaceInterval',
             'valFaceInterval',
-            'Intervalo de análisis (ms)',
+            'Pausa entre análisis (ms)',
             face.processIntervalMs,
             16,
             120,
@@ -596,7 +624,7 @@
           {@render slider(
             'sldFaceSmoothing',
             'valFaceSmoothing',
-            'Suavizado del recuadro (%)',
+            'Movimiento suave del recuadro (%)',
             Math.round(face.boxSmoothing * 100),
             0,
             95,
@@ -607,7 +635,7 @@
           {@render slider(
             'sldFaceHold',
             'valFaceHold',
-            'Retención al perder cara (ms)',
+            'Seguir recordando la cara (ms)',
             face.detectionHoldMs,
             80,
             300,
@@ -632,7 +660,11 @@
   {#if options.blink}
     {@const blink = options.blink}
     <div class="panel-section fade-in">
-      <div class="section-title accent">{m('Detección de pestañeos')}</div>
+      <div class="section-title accent">
+        <i class="fa-solid fa-eye" aria-hidden="true"></i>{m(
+          'Detección de pestañeos',
+        )}
+      </div>
       <div class="effect-config">
         <div class="config-block">
           <div class="config-block-title">{m('Configuración')}</div>
@@ -655,7 +687,7 @@
           {@render slider(
             'sldBlinkInterval',
             'valBlinkInterval',
-            'Intervalo de análisis (ms)',
+            'Pausa entre análisis (ms)',
             blink.processIntervalMs,
             16,
             120,
@@ -666,7 +698,7 @@
           {@render slider(
             'sldBlinkClosedFrames',
             'valBlinkClosedFrames',
-            'Frames cerrados mínimos',
+            'Cuadros con ojos cerrados',
             blink.minClosedFrames,
             1,
             4,
@@ -677,7 +709,7 @@
           {@render slider(
             'sldBlinkSmoothing',
             'valBlinkSmoothing',
-            'Suavizado del párpado (%)',
+            'Suavizar el parpadeo (%)',
             Math.round(blink.earSmoothing * 100),
             0,
             90,

@@ -62,7 +62,12 @@ import {
 } from '../src/lib/editor/editor-state.ts';
 import { SettingsStore } from '../src/app/settings-store.ts';
 import { initializeWebcam } from '../src/app/init.ts';
-import { loadWebcamSettings } from '../src/domain/webcam-settings.ts';
+import {
+  loadWebcamSettings,
+  normalizeFaceLabel,
+  readFaceLabel,
+  readQuickDetectorSettings,
+} from '../src/domain/webcam-settings.ts';
 import { Detectors } from '../src/media/detectors.ts';
 import { WebcamCamera } from '../src/app/webcam-camera.ts';
 import {
@@ -206,6 +211,10 @@ function checkWebcamSettingsMigrateOnce() {
   assert.equal(migrated.quickDetectorSettings.faceShowBox, true);
   assert.equal(migrated.quickDetectorSettings.faceShowBlur, false);
   assert.equal(migrated.quickDetectorSettings.faceLabelText, 'TEST');
+  assert.equal(
+    readQuickDetectorSettings(migrated.quickDetectorSettings).faceLabelMode,
+    'text',
+  );
   assert.deepEqual(migrated.imageSettings, {
     previewQuality: 'balanced',
     exposure: 12,
@@ -3740,5 +3749,46 @@ async function checkNewerStatusSurvivesOlderHideTimer() {
 }
 
 await checkNewerStatusSurvivesOlderHideTimer();
+
+function checkFaceLabelModes() {
+  // The old forced default "CARA" means "no label" now.
+  assert.deepEqual(readFaceLabel({ labelText: 'CARA' }), {
+    text: '',
+    mode: 'none',
+  });
+  assert.deepEqual(readFaceLabel({ labelText: 'cara' }), {
+    text: '',
+    mode: 'none',
+  });
+  assert.deepEqual(readFaceLabel({}), { text: '', mode: 'none' });
+  assert.deepEqual(readFaceLabel({ labelText: 'INVITADO' }), {
+    text: 'INVITADO',
+    mode: 'text',
+  });
+  assert.deepEqual(readFaceLabel({ labelText: '', labelMode: 'coords' }), {
+    text: '',
+    mode: 'coords',
+  });
+  assert.equal(readFaceLabel({ labelMode: 'nonsense' }).mode, 'none');
+  assert.equal(normalizeFaceLabel('   '), '');
+
+  const restoreDocument = mockGlobal('document', {
+    createElement: () => ({ getContext: () => ({}) }),
+  });
+  const face = new FaceDetection();
+  restoreDocument();
+  const rect = { x: 100, y: 40, width: 60, height: 80 };
+  assert.equal(face.labelMode, 'none');
+  assert.equal(face._labelFor(rect), '', 'default draws a bare box');
+  face.setConfig({ labelMode: 'text', labelText: 'Ana' });
+  assert.equal(face._labelFor(rect), 'Ana');
+  face.setConfig({ labelMode: 'text', labelText: '' });
+  assert.equal(face._labelFor(rect), '', 'empty text draws nothing');
+  face.setConfig({ labelMode: 'coords' });
+  assert.equal(face._labelFor(rect), 'X:130 Y:80');
+  assert.equal(face.getConfig().labelMode, 'coords');
+}
+
+checkFaceLabelModes();
 
 console.log('Unit check passed.');

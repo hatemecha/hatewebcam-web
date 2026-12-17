@@ -13,7 +13,9 @@
   );
 </script>
 
-<div class="section-title">{m('Exportación')}</div>
+<div class="section-title">
+  <i class="fa-solid fa-download" aria-hidden="true"></i>{m('Exportación')}
+</div>
 <div class="help-text">
   {m(
     'Se procesa localmente en resolución original. La preview no cambia la calidad final.',

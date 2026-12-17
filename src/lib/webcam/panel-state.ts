@@ -3,6 +3,12 @@ import type { DetectorKind, DetectorOptions } from './types.ts';
 export type WebcamSourceMode = 'camera' | 'video';
 export type ImagePresetName = 'natural' | 'vivid' | 'cinema' | 'bw';
 
+export const FACE_LABEL_MODE_OPTIONS = [
+  { id: 'none', label: 'Ninguna' },
+  { id: 'text', label: 'Texto' },
+  { id: 'coords', label: 'Coordenadas' },
+] as const;
+
 export interface WebcamImageState {
   blackAndWhite: boolean;
   exposure: number;
@@ -47,6 +53,7 @@ export interface WebcamPanelState {
   faceShowBox: boolean;
   faceShowBlur: boolean;
   faceLabel: string;
+  faceLabelMode: 'none' | 'text' | 'coords';
   image: WebcamImageState;
   orientation: {
     flipH: boolean;
@@ -109,7 +116,8 @@ const initialState: WebcamPanelState = {
   faceColor: '#ff2222',
   faceShowBox: true,
   faceShowBlur: false,
-  faceLabel: 'CARA',
+  faceLabel: '',
+  faceLabelMode: 'none',
   image: { ...initialImage },
   orientation: { flipH: false, flipV: false, rotation: 0 },
   profiles: [],

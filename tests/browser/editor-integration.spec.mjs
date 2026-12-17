@@ -257,6 +257,7 @@ test('Edit Assist restores its settings and edits the marker grid', async ({
       }),
     ),
   });
+  await page.locator('#editAssistFine > summary').click();
   await expect(page.locator('#editAssistBpmInput')).toHaveValue('120');
   await page.locator('#btnEditAssistHalf').click();
   await expect(page.locator('#editAssistBpmInput')).toHaveValue('60');

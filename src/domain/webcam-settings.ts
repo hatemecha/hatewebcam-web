@@ -67,9 +67,39 @@ export function normalizeHexColor(
   return /^#[0-9a-f]{6}$/i.test(color) ? color : fallback;
 }
 
+export const FACE_LABEL_MODES = ['none', 'text', 'coords'] as const;
+export type FaceLabelMode = (typeof FACE_LABEL_MODES)[number];
+
+/** Free text shown above a face box. An empty string means "no text". */
 export function normalizeFaceLabel(value: unknown): string {
-  const label = String(value || '').trim();
-  return label ? label.slice(0, 28) : 'CARA';
+  return String(value || '')
+    .trim()
+    .slice(0, 28);
+}
+
+export function normalizeFaceLabelMode(
+  value: unknown,
+  fallback: FaceLabelMode = 'none',
+): FaceLabelMode {
+  return FACE_LABEL_MODES.includes(value as FaceLabelMode)
+    ? (value as FaceLabelMode)
+    : fallback;
+}
+
+/**
+ * Reads a saved label pair. Settings written before label modes existed only
+ * have text, and "CARA" was the forced default, so it counts as "no label".
+ */
+export function readFaceLabel(saved: {
+  labelText?: unknown;
+  labelMode?: unknown;
+}): { text: string; mode: FaceLabelMode } {
+  const text = normalizeFaceLabel(saved.labelText);
+  if (FACE_LABEL_MODES.includes(saved.labelMode as FaceLabelMode)) {
+    return { text, mode: saved.labelMode as FaceLabelMode };
+  }
+  const legacyDefault = text === '' || text.toUpperCase() === 'CARA';
+  return legacyDefault ? { text: '', mode: 'none' } : { text, mode: 'text' };
 }
 
 export function normalizeCaptureTimerSeconds(value: unknown): number {
@@ -179,7 +209,14 @@ export function readQuickDetectorSettings(
   return {
     blobBoxColor: normalizeHexColor(saved.blobBoxColor, defaults.blobBoxColor),
     faceBoxColor: normalizeHexColor(saved.faceBoxColor, defaults.faceBoxColor),
-    faceLabelText: normalizeFaceLabel(saved.faceLabelText),
+    faceLabelText: readFaceLabel({
+      labelText: saved.faceLabelText,
+      labelMode: saved.faceLabelMode,
+    }).text,
+    faceLabelMode: readFaceLabel({
+      labelText: saved.faceLabelText,
+      labelMode: saved.faceLabelMode,
+    }).mode,
     faceShowBox: face.showBox,
     faceShowBlur: face.showBlur,
     facePixelationCellSize: clamp(
