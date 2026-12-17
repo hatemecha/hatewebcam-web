@@ -5,7 +5,7 @@
   import { captureChrome } from '../capture/session-store';
   import AdvancedDetectorOptions from './AdvancedDetectorOptions.svelte';
   import { colorPickFeedback } from './color-pick-feedback.ts';
-  import { PALETTE_COLORS } from './panel-state';
+  import { FACE_LABEL_MODE_OPTIONS, PALETTE_COLORS } from './panel-state';
   import { webcamPanel } from './panel-store';
   import type { WebcamControlsAdapter } from './types';
 
@@ -378,17 +378,44 @@
             />
           </label>
         </div>
-        <label
+        <div
           class={['quick-text-field', { hidden: !panel.showFaceBoxVisuals }]}
           id="faceQuickLabelWrap"
         >
-          <span class="quick-chip-label">{m('Etiqueta')}</span>
+          <span class="quick-chip-label" id="faceLabelModeTitle"
+            >{m('Etiqueta sobre el recuadro')}</span
+          >
+          <div
+            class="seg"
+            role="radiogroup"
+            aria-labelledby="faceLabelModeTitle"
+          >
+            {#each FACE_LABEL_MODE_OPTIONS as mode (mode.id)}
+              <button
+                type="button"
+                role="radio"
+                class={[
+                  'seg-btn',
+                  { 'is-active': panel.faceLabelMode === mode.id },
+                ]}
+                data-label-mode={mode.id}
+                aria-checked={panel.faceLabelMode === mode.id}
+                onclick={() => adapter.setFaceLabelMode(mode.id)}
+                >{m(mode.label)}</button
+              >
+            {/each}
+          </div>
           <input
             type="text"
             id="inpFaceQuickLabel"
-            class="text-input compact-text-input"
+            class={[
+              'text-input',
+              'compact-text-input',
+              { hidden: panel.faceLabelMode !== 'text' },
+            ]}
             maxlength="28"
             placeholder={m('Texto del recuadro')}
+            aria-label={m('Texto del recuadro')}
             value={panel.faceLabel}
             disabled={!panel.showFaceBoxVisuals}
             oninput={(event) =>
@@ -400,7 +427,7 @@
                 (event.currentTarget as HTMLInputElement).value,
               )}
           />
-        </label>
+        </div>
       </div>
     </div>
   </div>

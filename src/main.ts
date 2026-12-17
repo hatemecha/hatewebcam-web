@@ -123,6 +123,9 @@ try {
     commitFaceLabel: (value) => {
       whenAppReady(() => app.preferences.commitQuickFaceLabel(value));
     },
+    setFaceLabelMode: (value) => {
+      whenAppReady(() => app.preferences.setQuickFaceLabelMode(value));
+    },
     setFaceVisual: (kind, checked) => {
       whenAppReady(() => app.preferences.setFaceVisualChecked(kind, checked));
     },
@@ -234,6 +237,9 @@ try {
     },
     commitFaceLabel: (value) => {
       whenAppReady(() => app.preferences.commitQuickFaceLabel(value));
+    },
+    setFaceLabelMode: (value) => {
+      whenAppReady(() => app.preferences.setQuickFaceLabelMode(value));
     },
     applyPreset: (name) => {
       whenAppReady(() => app.preferences.applyImagePreset(name));

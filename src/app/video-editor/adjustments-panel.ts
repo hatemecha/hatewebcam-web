@@ -11,7 +11,7 @@ import {
 import { formatDurationDetailed } from '../../domain/media-format.ts';
 import {
   clamp,
-  normalizeFaceLabel,
+  readFaceLabel,
   toFiniteInt,
 } from '../../domain/webcam-settings.ts';
 import { lookControls, normalizeLookClipConfig } from './look-config.ts';
@@ -31,10 +31,11 @@ export function applyClipConfigToQuickSettings(
     const config = item.config;
     if (typeof config.boxColor === 'string' && config.boxColor)
       ws.host.quickDetectorSettings.faceBoxColor = config.boxColor;
-    if (config.labelText != null)
-      ws.host.quickDetectorSettings.faceLabelText = normalizeFaceLabel(
-        config.labelText,
-      );
+    if (config.labelText != null || config.labelMode != null) {
+      const label = readFaceLabel(config);
+      ws.host.quickDetectorSettings.faceLabelText = label.text;
+      ws.host.quickDetectorSettings.faceLabelMode = label.mode;
+    }
     if (config.showBox != null)
       ws.host.quickDetectorSettings.faceShowBox = !!config.showBox;
     if (config.showBlur != null)
@@ -151,6 +152,7 @@ export function snapshotVideoEffectConfig(ws: EditorWorkspace, type: string) {
       : {
           boxColor: ws.host.quickDetectorSettings.faceBoxColor,
           labelText: ws.host.quickDetectorSettings.faceLabelText,
+          labelMode: ws.host.quickDetectorSettings.faceLabelMode,
           showBox: ws.host.quickDetectorSettings.faceShowBox,
           showBlur: ws.host.quickDetectorSettings.faceShowBlur,
           visualMode: ws.host.preferences.getFaceVisualMode(),

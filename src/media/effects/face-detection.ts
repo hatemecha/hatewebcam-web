@@ -3,6 +3,8 @@ import type { RenderProfile } from '../render-engine.ts';
 import {
   faceFlagsFromVisualMode,
   faceVisualModeFromFlags,
+  normalizeFaceLabel,
+  normalizeFaceLabelMode,
 } from '../../domain/webcam-settings.ts';
 import type {
   FaceLandmark,
@@ -41,7 +43,8 @@ export class FaceDetection {
   // Visualization
   boxColor = '#ff2222';
   boxThickness = 2;
-  labelText = 'CARA';
+  labelText = '';
+  labelMode: 'none' | 'text' | 'coords' = 'none';
   labelSize = 12;
   showLandmarks = false;
   maxFaces = 2;
@@ -516,7 +519,8 @@ export class FaceDetection {
     ctx.lineWidth = this.boxThickness;
     ctx.strokeRect(x, y, width, height);
 
-    const label = this._normalizeLabel(this.labelText);
+    const label = this._labelFor(rect);
+    if (!label) return;
     const labelSize = this._normalizeLabelSize(this.labelSize);
     const padX = Math.max(4, Math.round(labelSize * 0.42));
     const labelHeight = Math.max(14, Math.round(labelSize * 1.45));
@@ -608,6 +612,7 @@ export class FaceDetection {
       boxColor: this.boxColor,
       boxThickness: this.boxThickness,
       labelText: this.labelText,
+      labelMode: this.labelMode,
       labelSize: this.labelSize,
       showLandmarks: this.showLandmarks,
       maxFaces: this.maxFaces,
@@ -630,6 +635,8 @@ export class FaceDetection {
     if (config.boxThickness != null) this.boxThickness = config.boxThickness;
     if (config.labelText != null)
       this.labelText = this._normalizeLabel(config.labelText);
+    if (config.labelMode != null)
+      this.labelMode = normalizeFaceLabelMode(config.labelMode);
     if (config.labelSize != null)
       this.labelSize = this._normalizeLabelSize(config.labelSize);
     if (config.showLandmarks != null) this.showLandmarks = config.showLandmarks;
@@ -688,9 +695,15 @@ export class FaceDetection {
   }
 
   _normalizeLabel(value: unknown) {
-    const label = String(value || '').trim();
-    if (!label) return 'CARA';
-    return label.slice(0, 28);
+    return normalizeFaceLabel(value);
+  }
+
+  /** Text drawn above a face box, or '' when the box should stay bare. */
+  _labelFor(rect: FaceRect) {
+    if (this.labelMode === 'text') return this._normalizeLabel(this.labelText);
+    if (this.labelMode === 'coords')
+      return `X:${Math.round(rect.x + rect.width / 2)} Y:${Math.round(rect.y + rect.height / 2)}`;
+    return '';
   }
 
   _normalizeLabelSize(value: unknown) {

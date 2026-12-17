@@ -3,7 +3,10 @@
   import { isMessageKey } from '../i18n/translate.ts';
   import { m } from '../i18n/text.svelte.ts';
   import { colorPickFeedback } from './color-pick-feedback.ts';
-  import type { WebcamPanelState } from './panel-state.ts';
+  import {
+    FACE_LABEL_MODE_OPTIONS,
+    type WebcamPanelState,
+  } from './panel-state.ts';
   import type { FaceVisualKind, WebcamControlsAdapter } from './types.ts';
 
   let {
@@ -505,12 +508,31 @@
           <div id="faceBoxControls" class:hidden={!face.showBox}>
             <div class="slider-group">
               <div class="slider-label">
-                <span>{m('Texto del recuadro')}</span>
+                <span>{m('Etiqueta sobre el recuadro')}</span>
+              </div>
+              <div
+                class="seg"
+                role="radiogroup"
+                aria-label={m('Etiqueta sobre el recuadro')}
+              >
+                {#each FACE_LABEL_MODE_OPTIONS as mode (mode.id)}
+                  <button
+                    type="button"
+                    role="radio"
+                    class={[
+                      'seg-btn',
+                      { 'is-active': face.labelMode === mode.id },
+                    ]}
+                    aria-checked={face.labelMode === mode.id}
+                    onclick={() => adapter.setFaceLabelMode(mode.id)}
+                    >{m(mode.label)}</button
+                  >
+                {/each}
               </div>
               <input
                 type="text"
                 id="inpFaceLabel"
-                class="text-input"
+                class={['text-input', { hidden: face.labelMode !== 'text' }]}
                 maxlength="28"
                 placeholder={m('Ej: Cliente VIP')}
                 aria-label={m('Texto del recuadro')}

@@ -132,7 +132,8 @@ const DETECTOR_DEFAULT_BOX_COLOR = '#ff2222';
 export const DEFAULT_QUICK_DETECTOR_SETTINGS = {
   blobBoxColor: DETECTOR_DEFAULT_BOX_COLOR,
   faceBoxColor: DETECTOR_DEFAULT_BOX_COLOR,
-  faceLabelText: 'CARA',
+  faceLabelText: '',
+  faceLabelMode: 'none' as 'none' | 'text' | 'coords',
   faceShowBox: true,
   faceShowBlur: false,
   facePixelationCellSize: 14,

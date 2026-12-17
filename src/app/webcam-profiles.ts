@@ -13,7 +13,7 @@ import {
   clamp,
   configObject,
   faceFlagsFromVisualMode,
-  normalizeFaceLabel,
+  readFaceLabel,
   normalizeHexColor,
   readImageSettings,
   toFiniteInt,
@@ -139,8 +139,11 @@ export class WebcamProfiles {
     const face = configObject(config.face);
     if (face.boxColor)
       quick.faceBoxColor = normalizeHexColor(face.boxColor, quick.faceBoxColor);
-    if (face.labelText != null)
-      quick.faceLabelText = normalizeFaceLabel(face.labelText);
+    if (face.labelText != null || face.labelMode != null) {
+      const label = readFaceLabel(face);
+      quick.faceLabelText = label.text;
+      quick.faceLabelMode = label.mode;
+    }
     if (face.showBox != null) quick.faceShowBox = Boolean(face.showBox);
     if (face.showBlur != null) quick.faceShowBlur = Boolean(face.showBlur);
     if (face.visualMode != null) {

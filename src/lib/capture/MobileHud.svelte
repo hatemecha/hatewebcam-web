@@ -2,7 +2,10 @@
   import { m } from '../i18n/text.svelte.ts';
   import { isMessageKey } from '../i18n/translate.ts';
   import { onMount } from 'svelte';
-  import { PALETTE_COLORS } from '../webcam/panel-state';
+  import {
+    FACE_LABEL_MODE_OPTIONS,
+    PALETTE_COLORS,
+  } from '../webcam/panel-state';
   import { webcamPanel } from '../webcam/panel-store';
   import { captureChrome } from './session-store';
   import type { MobileHudAdapter } from './types';
@@ -267,12 +270,35 @@
       class={['mobile-face-label-wrap', { hidden: !panel.showFaceBoxVisuals }]}
       id="mobileFaceLabelWrap"
     >
+      <div
+        class="seg"
+        role="radiogroup"
+        aria-label={m('Etiqueta sobre el recuadro')}
+      >
+        {#each FACE_LABEL_MODE_OPTIONS as mode (mode.id)}
+          <button
+            type="button"
+            role="radio"
+            class={[
+              'seg-btn',
+              { 'is-active': panel.faceLabelMode === mode.id },
+            ]}
+            aria-checked={panel.faceLabelMode === mode.id}
+            disabled={!chrome.faceEnabled || chrome.lockDetectors}
+            onclick={() => adapter.setFaceLabelMode(mode.id)}
+            >{m(mode.label)}</button
+          >
+        {/each}
+      </div>
       <input
         type="text"
         id="inpMobileFaceLabel"
-        class="mobile-text-input"
+        class={[
+          'mobile-text-input',
+          { hidden: panel.faceLabelMode !== 'text' },
+        ]}
         maxlength="28"
-        placeholder={m('Nombre recuadro cara')}
+        placeholder={m('Texto del recuadro')}
         value={panel.faceLabel}
         disabled={!chrome.faceEnabled || chrome.lockDetectors}
         oninput={(event) =>
