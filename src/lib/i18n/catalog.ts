@@ -232,6 +232,11 @@ export const englishMessages = {
   'Exportá el resultado': 'Export the result',
   'Cómo editar': 'How to edit',
   'Asistencia de edición': 'Editing assistance',
+  'Sincronizar con la música': 'Sync to the music',
+  'Marca los golpes de ritmo del audio para que tus efectos caigan a tempo.':
+    'Marks the beats in the audio so your effects land on tempo.',
+  'Ajuste fino del ritmo': 'Fine-tune the rhythm',
+  'Quitar marcadores': 'Remove markers',
   'Analizar audio': 'Analyze audio',
   'Cada 2 beats': 'Every 2 beats',
   'Cada 4 beats': 'Every 4 beats',

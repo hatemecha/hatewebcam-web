@@ -128,10 +128,8 @@
       hiddenWhenEmpty
     />
     <div class="video-project-advanced">
-      <div class="spacer-8"></div>
-      <EditAssistPanel />
-      <div class="spacer-8"></div>
-      <ExportPanel {projects} />
+      <section class="inspector-group"><EditAssistPanel /></section>
+      <section class="inspector-group"><ExportPanel {projects} /></section>
     </div>
   </div>
 </div>

@@ -6693,3 +6693,297 @@ body.is-resizing-editor .editor-splitter::after {
   flex-direction: column;
   gap: 8px;
 }
+
+/* ==========================================================================
+   Refresh: type, rhythm and editor surfaces
+   ========================================================================== */
+
+body {
+  word-spacing: 0.06em;
+}
+
+/* Selects are controls, not data: set them in the UI face. */
+.select-wrapper select,
+.compact-select-wrapper select,
+select {
+  font-family: var(--sans);
+}
+
+/* Foldable "advanced" groups. Plain words on the summary, details inside. */
+.fold {
+  margin: 14px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-0);
+}
+
+.fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 0 12px;
+  color: var(--text-secondary);
+  font: 500 12.5px/1 var(--sans);
+  cursor: pointer;
+  list-style: none;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg) translate(-2px, -2px);
+  transition: transform var(--transition);
+}
+
+.fold[open] > summary::after {
+  transform: rotate(-135deg) translate(-2px, -2px);
+}
+
+.fold > summary:hover {
+  color: var(--text-primary);
+}
+
+.fold-body {
+  padding: 4px 12px 14px;
+  border-top: 1px solid var(--border);
+}
+
+.fold-body > :first-child {
+  margin-top: 12px;
+}
+
+/* Edit assist */
+.edit-assist-result {
+  margin: 12px 0 0;
+  color: var(--text-secondary);
+  font: 400 12px/1.5 var(--sans);
+}
+
+.edit-assist-grid {
+  margin-bottom: 12px;
+}
+
+.edit-assist-tempo-actions {
+  margin-bottom: 14px;
+}
+
+.edit-assist-grid label span,
+.fold-body .slider-label {
+  font-size: 11.5px;
+}
+
+/* Project panel: every group gets its own air. */
+.video-import-section .btn {
+  width: 100%;
+}
+
+.video-file-meta {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.video-project-actions {
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.video-project-actions .btn {
+  min-width: 0;
+  padding-inline: 10px;
+}
+
+.video-import-formats {
+  margin-top: 12px;
+}
+
+.video-import-section .help-text {
+  margin-bottom: 14px;
+}
+
+.video-project-advanced {
+  display: grid;
+  gap: 0;
+  margin-top: 24px;
+}
+
+.inspector-group {
+  padding: 24px 0;
+  border-top: 1px solid var(--border);
+}
+
+.inspector-group:last-child {
+  padding-bottom: 8px;
+}
+
+.video-project-advanced .spacer-8 {
+  display: none;
+}
+
+.video-project-advanced > .section-title:not(:first-child),
+.video-project-advanced .section-title {
+  margin-top: 0;
+}
+
+/* Timeline: quiet labels, one active accent. */
+.timeline-track-labels {
+  border-right: 1px solid var(--border);
+  background: var(--surface-1);
+}
+
+.timeline-track-label,
+button.timeline-track-label {
+  position: relative;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  color: var(--text-secondary);
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 750;
+  font-stretch: 75%;
+  letter-spacing: 0.08em;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.timeline-track-label:hover {
+  background: var(--surface-2);
+  color: var(--text-primary);
+}
+
+button.timeline-track-label.is-active {
+  background: var(--surface-2);
+  color: var(--text-primary);
+}
+
+button.timeline-track-label.is-active::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--brand);
+}
+
+.timeline-hint {
+  font: 400 11.5px/1.5 var(--sans);
+  color: var(--text-muted);
+}
+
+.timeline-hint .mono {
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.timeline-palette-label {
+  font: 600 11px var(--sans);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--text-secondary);
+}
+
+/* ==========================================================================
+   Refresh: dot-matrix loaders
+   One element, no markup inside. The dots are a gradient grid; the motion is
+   a moving mask, so it costs nothing to paint and stops for reduced motion.
+   ========================================================================== */
+
+.dot-loader {
+  --dot-cell: 4px;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+  color: var(--brand);
+  background: radial-gradient(circle, currentColor 0.9px, transparent 1.25px)
+    center / var(--dot-cell) var(--dot-cell);
+  -webkit-mask: linear-gradient(
+      90deg,
+      transparent 0%,
+      #000 35%,
+      #000 55%,
+      transparent 90%
+    )
+    0 0 / 300% 100%;
+  mask: linear-gradient(
+      90deg,
+      transparent 0%,
+      #000 35%,
+      #000 55%,
+      transparent 90%
+    )
+    0 0 / 300% 100%;
+  animation: dot-sweep 0.9s steps(10) infinite;
+}
+
+.dot-loader-lg {
+  --dot-cell: 6px;
+  width: 48px;
+  height: 48px;
+  vertical-align: baseline;
+  -webkit-mask: radial-gradient(
+      circle,
+      transparent 0 18%,
+      #000 28%,
+      #000 40%,
+      transparent 56%
+    )
+    center / 300% 300% no-repeat;
+  mask: radial-gradient(
+      circle,
+      transparent 0 18%,
+      #000 28%,
+      #000 40%,
+      transparent 56%
+    )
+    center / 300% 300% no-repeat;
+  animation: dot-ripple 1.3s steps(14) infinite;
+}
+
+.btn .dot-loader {
+  margin-right: 2px;
+  color: currentColor;
+}
+
+@keyframes dot-sweep {
+  from {
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+  }
+  to {
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+  }
+}
+
+@keyframes dot-ripple {
+  from {
+    -webkit-mask-size: 60% 60%;
+    mask-size: 60% 60%;
+  }
+  to {
+    -webkit-mask-size: 360% 360%;
+    mask-size: 360% 360%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot-loader,
+  .dot-loader-lg {
+    animation: none;
+    -webkit-mask: none;
+    mask: none;
+    opacity: 0.7;
+  }
+}

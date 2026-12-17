@@ -38,11 +38,19 @@
     aria-live="polite"
     aria-atomic="true"
   >
-    <i
-      class="fa-solid {camera.icon} fa-2x"
-      id="cameraStateIcon"
-      aria-hidden="true"
-    ></i>
+    {#if camera.icon.includes('fa-spin')}
+      <span
+        class="dot-loader dot-loader-lg"
+        id="cameraStateIcon"
+        aria-hidden="true"
+      ></span>
+    {:else}
+      <i
+        class="fa-solid {camera.icon} fa-2x"
+        id="cameraStateIcon"
+        aria-hidden="true"
+      ></i>
+    {/if}
     <h2 class="camera-state-title" id="cameraStateTitle">{m(camera.title)}</h2>
     <p class="camera-state-message" id="previewPlaceholderCameraMessage">
       {m($placeholder.cameraMessage ?? camera.message)}
@@ -109,7 +117,7 @@
     class:hidden={$placeholder.view !== 'loading'}
     id="previewPlaceholderLoading"
   >
-    <i class="fa-solid fa-spinner fa-spin fa-2x" aria-hidden="true"></i>
+    <span class="dot-loader dot-loader-lg" aria-hidden="true"></span>
     <div id="previewPlaceholderLoadingMessage">
       {m($placeholder.loadingMessage)}
     </div>
