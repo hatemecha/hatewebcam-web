@@ -26,7 +26,9 @@
 </script>
 
 <div class="panel-section webcam-only source-section" id="sourcePanel">
-  <div class="section-title">{m('Cámara')}</div>
+  <div class="section-title">
+    <i class="fa-solid fa-camera" aria-hidden="true"></i>{m('Cámara')}
+  </div>
   <button
     type="button"
     class={[
@@ -105,6 +107,7 @@
     title={m('Espejo horizontal en vista y captura')}
     onclick={() => adapter.toggleMirror()}
   >
+    <i class="fa-solid fa-arrow-left-right" aria-hidden="true"></i>
     <span class="mirror-quick-label">{m('Espejo horizontal')}</span>
     <span class="mirror-quick-value" id="mirrorQuickValue">
       {$cameraSourceState.mirrored ? m('Activado') : m('Apagado')}

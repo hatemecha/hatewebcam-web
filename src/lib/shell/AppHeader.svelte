@@ -25,7 +25,7 @@
     aria-selected={$shellState.mode === 'camera'}
     onclick={() => adapter.setSourceMode('camera')}
   >
-    Webcam
+    <i class="fa-solid fa-camera" aria-hidden="true"></i>Webcam
   </button>
   <button
     type="button"
@@ -36,7 +36,7 @@
     aria-selected={$shellState.mode === 'video'}
     onclick={() => adapter.setSourceMode('video')}
   >
-    Video
+    <i class="fa-solid fa-film" aria-hidden="true"></i>Video
   </button>
 </div>
 <div class="header-actions">

@@ -13,7 +13,11 @@
   );
 </script>
 
-<div class="section-title">{m('Sincronizar con la música')}</div>
+<div class="section-title">
+  <i class="fa-solid fa-audio-waveform" aria-hidden="true"></i>{m(
+    'Sincronizar con la música',
+  )}
+</div>
 <div class="help-text">
   {m(
     'Marca los golpes de ritmo del audio para que tus efectos caigan a tempo.',
@@ -126,7 +130,7 @@
       </button>
     </div>
     <div class="slider-label"><span>{m('Marcadores')}</span></div>
-    <div class="select-wrapper">
+    <div class="select-wrapper visually-hidden">
       <select
         id="editAssistDensitySelect"
         value={String(view.markerStep)}

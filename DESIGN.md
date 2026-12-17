@@ -80,7 +80,9 @@ Self-hosted from `vendor/fonts/` (SIL OFL): **Geist** (language) and **Geist Mon
 - **Controls / help:** Geist 12.5–13.5px.
 - **Data and captions** (timecode, track names, field captions): Geist Mono 10.5–11px.
 
-**The No Ornament Rule.** A mark that does not carry state is removed: no dots, marker squares, icon tiles or halftone fields. Icons that repeat a button's text are hidden; icon-only buttons keep theirs.
+**The Icon Rule.** One set (Lucide, thin line, 1.75 stroke) drawn as CSS masks at 1em, always centered on the text line. Icons carry meaning: section titles, mode tabs, detectors, buttons and status. Status is icon + color, not a sentence (text stays for screen readers and tooltips). No dots, marker squares or halftone fields.
+
+**The Spacing Contract.** Control rows 8px, groups 16–24px, nothing interactive touches a neighbour.
 
 **The Plain Words Rule.** A label says what the control does for the person, not how it works.
 

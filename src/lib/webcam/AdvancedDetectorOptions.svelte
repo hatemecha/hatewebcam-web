@@ -88,7 +88,9 @@
     {@const blob = options.blob}
     <div class="panel-section fade-in">
       <div class="section-title accent">
-        {m('Detector de objetos por color')}
+        <i class="fa-solid fa-droplet" aria-hidden="true"></i>{m(
+          'Detector de objetos por color',
+        )}
       </div>
       <div class="effect-config">
         <div class="config-block">
@@ -434,7 +436,11 @@
   {#if options.face}
     {@const face = options.face}
     <div class="panel-section fade-in">
-      <div class="section-title accent">{m('Detector de caras')}</div>
+      <div class="section-title accent">
+        <i class="fa-solid fa-scan-face" aria-hidden="true"></i>{m(
+          'Detector de caras',
+        )}
+      </div>
       <div class="effect-config">
         <div class="config-block">
           <div class="config-block-title">{m('Configuración')}</div>
@@ -654,7 +660,11 @@
   {#if options.blink}
     {@const blink = options.blink}
     <div class="panel-section fade-in">
-      <div class="section-title accent">{m('Detección de pestañeos')}</div>
+      <div class="section-title accent">
+        <i class="fa-solid fa-eye" aria-hidden="true"></i>{m(
+          'Detección de pestañeos',
+        )}
+      </div>
       <div class="effect-config">
         <div class="config-block">
           <div class="config-block-title">{m('Configuración')}</div>

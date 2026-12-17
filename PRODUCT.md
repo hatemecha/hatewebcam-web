@@ -53,7 +53,7 @@ Neighboring webcam filters rarely offer the same detector stack and timeline-bas
 **Technical constraints:**
 
 - Static app: Vite build, vanilla ES modules, no framework.
-- Vendorized: Font Awesome, MediaPipe Face Mesh, Mediabunny (no `ffmpeg.wasm`).
+- Vendorized: MediaPipe Face Mesh, Mediabunny (no `ffmpeg.wasm`).
 - Export codecs/containers depend on browser `MediaRecorder` / WebCodecs; audio may be dropped when incompatible with chosen container.
 - Face Mesh WASM can be resource-heavy on modest devices.
 - CSP allows `unsafe-eval`, `wasm-unsafe-eval`, and `blob:` for MediaPipe, workers, and export.

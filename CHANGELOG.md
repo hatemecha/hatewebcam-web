@@ -9,6 +9,7 @@ Rediseño visual y de lenguaje, sin cambios en el alcance del producto.
 - Etiqueta de caras: ahora es `Ninguna` / `Texto` / `Coordenadas`, y por defecto el recuadro queda sin etiqueta. Los ajustes y perfiles guardados con el antiguo "CARA" pasan a "Ninguna"; los textos propios se conservan.
 - Textos en lenguaje llano (por ejemplo "Sincronizar con la música", "Color y luz", "Fotos y video") y controles finos del ritmo plegados.
 - Editor: más aire entre grupos del panel de proyecto, pistas con nombres sin bordes pesados y acento rojo en la pista activa.
+- Íconos de línea fina (Lucide) en lugar de Font Awesome, alineados a una caja fija; chips de estado de detectores como ícono + color (buscando, activo, detectado, error); títulos de sección, modos y detectores con ícono; "Eliminar todos los perfiles" pasa a enlace discreto; ritmo de espaciado unificado.
 - Cargadores de puntos (dot-matrix) en lugar del spinner; control segmentado común; los chips de detectores solo aparecen cuando hay uno activo.
 - Móvil: wordmark legible y herramientas del editor con su nombre.
 

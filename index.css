@@ -1060,9 +1060,7 @@ input[type='range']:focus-visible,
 }
 
 .select-wrapper::after {
-  content: '\f107';
-  font-family: 'Font Awesome 6 Free';
-  font-weight: 900;
+  content: '';
   position: absolute;
   right: 9px;
   top: 50%;
@@ -4270,12 +4268,6 @@ body:not(.video-mode) .section-title.accent::before,
   background: var(--brand);
 }
 
-.section-title i,
-.capture-preview-header .section-title i,
-.video-export-card .section-title i {
-  display: none;
-}
-
 .section-desc {
   margin-bottom: 10px;
   color: var(--text-secondary);
@@ -7103,11 +7095,7 @@ body:not(.video-mode) .section-title,
 /* Remove ornaments: halftone field, state icon, import tile, chip dots. */
 .preview-placeholder:not(.is-solid)::before,
 .preview-import-icon,
-.preview-placeholder-camera > i,
 .detector-chip::before {
-  display: none;
-}
-.empty-state-footer i {
   display: none;
 }
 .empty-state-footer {
@@ -7117,15 +7105,7 @@ body:not(.video-mode) .section-title,
 }
 
 /* Icons that merely repeat the button text go away. Icon-only buttons stay. */
-.btn:not(.btn-icon) > i,
-.timeline-palette-chip > i,
-.toggle-btn-leading > i,
-.mode-tab > i {
-  display: none;
-}
-.btn:not(.btn-icon) {
-  gap: 0;
-}
+
 .detector-chip {
   gap: 0;
   font-family: var(--mono);
@@ -7294,4 +7274,344 @@ button.timeline-track-label {
 /* A thin red rule is the only ornament: active inspector tab and header base. */
 .header-bar {
   border-bottom-color: var(--border);
+}
+
+/* ==========================================================================
+   Refresh v3 — icons carry meaning
+   Thin line icons, always in a fixed 16px box, centered on the text line.
+   ========================================================================== */
+
+.btn,
+.mode-tab,
+.timeline-palette-chip,
+.video-tool-btn,
+.toggle-btn,
+.header-export-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.btn > i,
+.mode-tab > i,
+.timeline-palette-chip > i,
+.video-tool-btn > i {
+  font-size: 15px;
+  vertical-align: baseline;
+  color: var(--text-secondary);
+}
+.btn.primary > i,
+.header-export-btn > i,
+.camera-state-action > i {
+  color: inherit;
+}
+.btn:hover:not(:disabled) > i {
+  color: inherit;
+}
+.btn-icon > i {
+  font-size: 16px;
+  color: inherit;
+}
+
+/* Section titles: icon, caption. */
+.section-title i,
+body:not(.video-mode) .section-title i,
+.video-inspector-panel .section-title i {
+  display: inline-block;
+  margin-right: 10px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.section-title {
+  gap: 0;
+}
+
+/* Detector rows get a leading glyph in the description column. */
+.detector-unit .checkbox-group {
+  gap: 10px;
+}
+
+/* Status chips: kind icon + state glyph, colored. Text stays for screen readers. */
+.detector-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.detector-chip,
+.detector-chip[data-state] {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-0);
+  color: var(--text-muted);
+  font-size: 0;
+  line-height: 0;
+  letter-spacing: 0;
+  cursor: default;
+}
+.detector-chip::before,
+.detector-chip::after {
+  content: '';
+  display: block;
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  background-color: currentColor;
+  -webkit-mask: var(--ico) center / contain no-repeat;
+  mask: var(--ico) center / contain no-repeat;
+  border: 0;
+  border-radius: 0;
+}
+.detector-chip[data-detector='blob']::before {
+  --ico: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.75%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z%22/%3E%3C/svg%3E');
+}
+.detector-chip[data-detector='face']::before {
+  --ico: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.75%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2%22/%3E%3Cpath d=%22M8 14s1.5 2 4 2 4-2 4-2%22/%3E%3Cpath d=%22M9 9h.01M15 9h.01%22/%3E%3C/svg%3E');
+}
+.detector-chip[data-detector='blink']::before {
+  --ico: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.75%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0%22/%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%223%22/%3E%3C/svg%3E');
+}
+/* state glyph */
+.detector-chip[data-state='searching']::after {
+  --ico: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.75%22 stroke-linecap=%22round%22%3E%3Cpath d=%22M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8%22/%3E%3C/svg%3E');
+  animation: chip-spin 1.1s steps(8) infinite;
+}
+.detector-chip[data-state='active']::after {
+  --ico: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%221.75%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%224%22 fill=%22black%22/%3E%3C/svg%3E');
+}
+.detector-chip[data-state='detected']::after {
+  --ico: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222.25%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M20 6 9 17l-5-5%22/%3E%3C/svg%3E');
+}
+.detector-chip[data-state='error']::after {
+  --ico: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222.25%22 stroke-linecap=%22round%22%3E%3Cpath d=%22M12 8v5M12 17h.01%22/%3E%3C/svg%3E');
+}
+.detector-chip[data-state='searching'],
+.detector-chip[data-state='active'] {
+  border-color: color-mix(in srgb, var(--warning) 45%, var(--border));
+  color: var(--warning);
+}
+.detector-chip[data-state='detected'] {
+  border-color: color-mix(in srgb, var(--success) 45%, var(--border));
+  color: var(--success);
+}
+.detector-chip[data-state='error'] {
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
+  color: var(--danger);
+}
+.detector-chip[data-state='off'] {
+  display: none;
+}
+@keyframes chip-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .detector-chip::after {
+    animation: none;
+  }
+}
+
+/* ==========================================================================
+   Refresh v3 — spacing contract
+   Rows of controls: 8px. Between groups inside a section: 16px.
+   Nothing interactive ever touches its neighbour.
+   ========================================================================== */
+
+.checkbox-group {
+  padding: 7px 0;
+}
+.checkbox-group + .checkbox-group,
+.checkbox-group + .help-text,
+.checkbox-group + .slider-group {
+  margin-top: 2px;
+}
+.help-text {
+  margin-top: 6px;
+}
+.select-wrapper:not(:last-child),
+.compact-select-wrapper:not(:last-child) {
+  margin-bottom: 12px;
+}
+.slider-group {
+  margin-top: 14px;
+}
+.slider-label {
+  margin-bottom: 8px;
+}
+.btn-row {
+  gap: 8px;
+}
+.btn-row + .btn,
+.btn + .btn-row,
+.btn-row + .btn-row,
+.status-msg + .btn,
+.select-wrapper + .btn,
+.select-wrapper + .btn-row {
+  margin-top: 12px;
+}
+.edit-assist-marker-actions {
+  margin-top: 6px;
+}
+.edit-assist-marker-actions .btn {
+  min-height: 34px;
+}
+.edit-assist-marker-actions #btnEditAssistRegenerate {
+  margin-top: 4px;
+}
+#editAssistFine,
+.fold {
+  margin: 16px 0;
+}
+
+/* Saved profiles: one row, then a quiet destructive link. */
+.profile-row,
+.profiles-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#btnDeleteAllProfiles.btn,
+.btn.danger-outline {
+  width: auto;
+  min-height: 0;
+  margin-top: 16px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  justify-content: flex-start;
+}
+#btnDeleteAllProfiles.btn:hover:not(:disabled),
+.btn.danger-outline:hover:not(:disabled) {
+  background: transparent;
+  color: var(--danger);
+}
+.btn.danger.btn-icon {
+  background: var(--surface-2);
+  border-color: var(--border-light);
+  color: var(--text-secondary);
+}
+.btn.danger.btn-icon:hover:not(:disabled) {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--ink);
+}
+
+/* Inspector tabs and presets are one grouped control; keep their seams crisp. */
+.video-inspector-tabs {
+  gap: 0;
+}
+
+.detector-ico {
+  color: var(--text-muted);
+  font-size: 15px;
+}
+.checkbox-group:has(input:checked) .detector-ico {
+  color: var(--text-primary);
+}
+.mode-tab {
+  gap: 8px;
+}
+.mode-tab > i {
+  font-size: 14px;
+  color: inherit;
+  opacity: 0.8;
+}
+.mirror-quick-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.mirror-quick-btn > i {
+  color: var(--text-muted);
+}
+.mirror-quick-btn.is-active > i {
+  color: var(--brand);
+}
+.mirror-quick-label {
+  flex: 1;
+}
+.mirror-quick-value {
+  padding: 2px 8px;
+  border: 1px solid var(--border-light);
+  border-radius: 999px;
+  font-size: 10.5px;
+}
+.mirror-quick-btn.is-active .mirror-quick-value {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+/* On small screens the mode tabs keep icons only if space is tight. */
+@media (max-width: 420px) {
+  .mode-tab {
+    padding-inline: 10px;
+  }
+}
+
+/* Select chevron (was an icon-font glyph). */
+.select-wrapper::after,
+.mobile-select-wrapper::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  width: 14px;
+  height: 14px;
+  transform: translateY(-50%);
+  background-color: var(--text-muted);
+  -webkit-mask: var(--ico-chevron) center / contain no-repeat;
+  mask: var(--ico-chevron) center / contain no-repeat;
+  pointer-events: none;
+  font-size: 0;
+}
+:root {
+  --ico-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+.select-wrapper select {
+  padding-right: 34px;
+}
+
+.mobile-chip-btn,
+.mobile-dock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.mobile-chip-btn > i {
+  font-size: 15px;
+  color: var(--text-muted);
+}
+.mobile-chip-btn.is-active > i,
+.mobile-dock-btn.is-active > i {
+  color: inherit;
+}
+.mobile-dock-btn > i {
+  font-size: 16px;
+}
+.mobile-chip-btn.is-active {
+  background: var(--paper);
+  border-color: var(--paper);
+  color: var(--ink);
+}
+@media (max-width: 560px) {
+  .header-bar .logo {
+    font-size: 14px;
+  }
+  .mode-tab {
+    padding-inline: 10px;
+    gap: 6px;
+  }
+}
+.mobile-dock-btn.is-active,
+.mobile-dock-btn.is-active > i {
+  color: var(--ink);
 }

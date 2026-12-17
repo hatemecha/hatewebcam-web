@@ -161,7 +161,7 @@
         disabled={chrome.lockDetectors}
         onclick={() => toggleDetector('blob', panel.detectors.blob)}
       >
-        {m('Color')}
+        <i class="fa-solid fa-droplet" aria-hidden="true"></i>{m('Color')}
       </button>
       <button
         type="button"
@@ -171,7 +171,7 @@
         disabled={chrome.lockDetectors || panel.detectors.faceBusy}
         onclick={() => toggleDetector('face', panel.detectors.face)}
       >
-        {m('Caras')}
+        <i class="fa-solid fa-scan-face" aria-hidden="true"></i>{m('Caras')}
       </button>
       <button
         type="button"
@@ -181,7 +181,7 @@
         disabled={chrome.lockDetectors || panel.detectors.blinkBusy}
         onclick={() => toggleDetector('blink', panel.detectors.blink)}
       >
-        {m('Pestañeos')}
+        <i class="fa-solid fa-eye" aria-hidden="true"></i>{m('Pestañeos')}
       </button>
       <button
         type="button"

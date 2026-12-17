@@ -23,4 +23,4 @@ No hay un correo privado de seguridad publicado.
 
 En alcance: el código de este repositorio, la CSP de `index.html` y el manejo local de cámara, archivos y `localStorage`.
 
-Fuera de alcance: vulnerabilidades solo del navegador, de MediaPipe, Mediabunny o Font Awesome, y reportes que requieran un origen malicioso distinto de esta app.
+Fuera de alcance: vulnerabilidades solo del navegador, de MediaPipe, Mediabunny o Lucide, y reportes que requieran un origen malicioso distinto de esta app.

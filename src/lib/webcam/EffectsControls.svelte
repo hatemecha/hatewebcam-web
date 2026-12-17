@@ -199,7 +199,9 @@
 </div>
 
 <div class="panel-section detectors-section">
-  <div class="section-title detectors-section-title">{m('Detectores')}</div>
+  <div class="section-title detectors-section-title">
+    <i class="fa-solid fa-scan-face" aria-hidden="true"></i>{m('Detectores')}
+  </div>
   <div
     class={[
       'detector-unit',
@@ -230,7 +232,8 @@
             onchange={(event) =>
               adapter.toggleDetector('blob', checkedValue(event))}
           />
-          <span>Color</span>
+          <i class="fa-solid fa-droplet detector-ico" aria-hidden="true"
+          ></i><span>Color</span>
         </label>
       </div>
       <span class="detector-desc"
@@ -314,7 +317,8 @@
             onchange={(event) =>
               adapter.toggleDetector('face', checkedValue(event))}
           />
-          <span>{m('Caras')}</span>
+          <i class="fa-solid fa-scan-face detector-ico" aria-hidden="true"
+          ></i><span>{m('Caras')}</span>
         </label>
       </div>
       <span class="detector-desc"
@@ -463,7 +467,9 @@
             onchange={(event) =>
               adapter.toggleDetector('blink', checkedValue(event))}
           />
-          <span>{m('Pestañeos')}</span>
+          <i class="fa-solid fa-eye detector-ico" aria-hidden="true"></i><span
+            >{m('Pestañeos')}</span
+          >
         </label>
       </div>
       <span class="detector-desc"
