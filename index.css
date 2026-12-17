@@ -4556,7 +4556,8 @@ body:not(.video-mode) .help-text {
 
 .face-visual-toggles {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: auto auto;
+  justify-content: space-between;
   gap: 8px 12px;
   margin-bottom: 12px;
 }
