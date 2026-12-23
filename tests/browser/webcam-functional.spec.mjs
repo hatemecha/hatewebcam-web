@@ -263,8 +263,9 @@ test('empty preview keeps rotating until paused and respects reduced motion', as
   await expect(art).toHaveCSS('animation-play-state', 'paused');
   await page.locator('#btnVideoMode').click();
   const monitor = page.locator('.preview-import-card .stage-art');
+  await expect(monitor).toBeVisible();
   await expect(monitor).toHaveCSS('animation-play-state', 'paused');
-  await page.getByRole('button', { name: 'Reanudar giro' }).press('Enter');
+  await monitor.getByRole('button', { name: 'Reanudar giro' }).press('Enter');
   await expect(monitor).toHaveCSS('animation-play-state', 'running, running');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(monitor).toHaveCSS('animation-name', 'none');
