@@ -246,6 +246,49 @@ test('photo countdown becomes cancellable without creating another timer', async
   await expect(page.locator('#captureCountdown')).toBeHidden();
 });
 
+test('empty preview keeps rotating until paused and respects reduced motion', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openWebcam(page);
+  await waitForCamera(page);
+  await page.locator('#btnToggleCamera').click();
+  const art = page.locator('.preview-placeholder-camera .stage-art');
+  await expect(art).toBeVisible();
+  await expect(art).toHaveCSS(
+    'animation-iteration-count',
+    'infinite, infinite',
+  );
+  await page.getByRole('button', { name: 'Pausar giro' }).click();
+  await expect(art).toHaveCSS('animation-play-state', 'paused');
+  await page.locator('#btnVideoMode').click();
+  const monitor = page.locator('.preview-import-card .stage-art');
+  await expect(monitor).toHaveCSS('animation-play-state', 'paused');
+  await page.getByRole('button', { name: 'Reanudar giro' }).press('Enter');
+  await expect(monitor).toHaveCSS('animation-play-state', 'running, running');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(monitor).toHaveCSS('animation-name', 'none');
+  await expect(monitor.locator('button')).toBeHidden();
+});
+
+test('profile selector and actions share the same vertical center', async ({
+  page,
+}) => {
+  await openWebcam(page);
+  await page.locator('#btnToggleAdvancedOptions').click();
+  const controls = page.locator(
+    '#profileSelect, #btnSaveProfile, #btnDeleteProfile',
+  );
+  await expect(controls).toHaveCount(3);
+  await expect(controls.first()).toBeVisible();
+  const centers = await controls.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const rect = node.getBoundingClientRect();
+      return rect.top + rect.height / 2;
+    }),
+  );
+  expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(1);
+});
 test('full reset keeps profiles and profile deletion stays separate', async ({
   page,
 }) => {

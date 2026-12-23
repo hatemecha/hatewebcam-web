@@ -285,6 +285,8 @@ export const englishMessages = {
   'Iniciando cámara automáticamente...': 'Starting camera automatically...',
   'Estamos preparando la imagen.': 'Preparing the image.',
   'Leyendo metadata del video...': 'Reading video metadata...',
+  'Pausar giro': 'Pause rotation',
+  'Reanudar giro': 'Resume rotation',
   'Cámara apagada': 'Camera off',
   'Encendé la cámara para ver la imagen.':
     'Turn on the camera to see the image.',

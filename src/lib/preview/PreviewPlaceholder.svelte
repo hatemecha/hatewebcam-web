@@ -15,12 +15,25 @@
   );
   const camera = $derived($placeholder.camera);
   const focusRequest = $derived($placeholder.focusRequest);
+  let paused = $state(false);
   let cameraAction: HTMLButtonElement | undefined = $state();
 
   $effect(() => {
     if (focusRequest) untrack(() => cameraAction?.focus());
   });
 </script>
+
+{#snippet artwork()}
+  {@const label = paused ? m('Reanudar giro') : m('Pausar giro')}
+  <div class="stage-art" class:paused>
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onclick={() => (paused = !paused)}
+    ></button>
+  </div>
+{/snippet}
 
 <div
   class="preview-placeholder"
@@ -38,7 +51,9 @@
     aria-live="polite"
     aria-atomic="true"
   >
-    {#if camera.icon.includes('fa-spin')}
+    {#if ['off', 'missing', 'denied'].includes(camera.state)}
+      {@render artwork()}
+    {:else if camera.icon.includes('fa-spin')}
       <span
         class="dot-loader dot-loader-lg"
         id="cameraStateIcon"
@@ -85,9 +100,7 @@
     id="previewPlaceholderVideo"
   >
     <div class="preview-import-card">
-      <div class="preview-import-icon" aria-hidden="true">
-        <i class="fa-solid fa-clapperboard"></i>
-      </div>
+      {@render artwork()}
       <p class="preview-import-title">{m('Empezá con un video')}</p>
       <p class="preview-import-hint">
         {m(

@@ -1,7 +1,8 @@
 /* Self-hosted typefaces (SIL OFL 1.1; see vendor/fonts/OFL-*.txt). */
 @font-face {
-  font-family: 'Geist';
-  src: url('vendor/fonts/geist-latin-wght.woff2') format('woff2');
+  font-family: 'Archivo Variable';
+  src: url('vendor/fonts/archivo-latin-standard-normal.woff2') format('woff2');
+  font-stretch: 62% 125%;
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;

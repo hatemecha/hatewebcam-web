@@ -1,10 +1,7 @@
-<svg
-  xmlns="http://www.w3.org/2000/svg"
-  viewBox="0 0 32 32"
-  role="img"
-  aria-label="HateWebcam"
->
-  <rect width="32" height="32" fill="#08090b" />
-  <path d="M6 6h4v8h12V6h4v20h-4v-8H10v8H6z" fill="#e6e9ef" />
-  <rect x="28" y="6" width="2" height="20" fill="#e81919" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges" role="img" aria-label="HateWebcam">
+  <path fill="#030304" d="M5 0h6v1h2v2h2v8h-2v2h1v1h1v2H1v-2h1v-1h1v-2H1V3h2V1h2z"/>
+  <path fill="#fff" d="M5 1h6v1h2v2h1v5h-1v2h-2v1H5v-1H3V9H2V4h1V2h2zM6 12h4v2h3v1H3v-1h3z"/>
+  <path fill="#030304" d="M6 3h4v1h2v5h-2v1H6V9H5V4h1zM3 7h1v1H3zm1 1h1v1H4zm1 1h1v1H5z"/>
+  <path fill="#ff2438" d="M7 5h3v3H7zM11 2h2v2h-2z"/>
+  <path fill="white" d="M7 5h1v1H7z"/>
 </svg>
