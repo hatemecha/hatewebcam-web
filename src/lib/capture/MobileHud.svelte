@@ -1,36 +1,81 @@
 <script lang="ts">
   import { m } from '../i18n/text.svelte.ts';
-  import { isMessageKey } from '../i18n/translate.ts';
   import { onMount } from 'svelte';
   import {
     FACE_LABEL_MODE_OPTIONS,
     PALETTE_COLORS,
+    type ImagePresetName,
   } from '../webcam/panel-state';
   import { webcamPanel } from '../webcam/panel-store';
+  import { cameraSourceState } from '../webcam/camera-source-store';
   import { captureChrome } from './session-store';
   import type { MobileHudAdapter } from './types';
   import type { DetectorKind } from '../webcam/types';
+  import type { MessageKey } from '../i18n/catalog';
 
   let { adapter }: { adapter: MobileHudAdapter } = $props();
 
   const panel = $derived($webcamPanel);
   const chrome = $derived($captureChrome);
-  let effectsOpen = $state(false);
-  const presets = [
+  const camera = $derived($cameraSourceState);
+  let sheetOpen = $state(false);
+
+  const presets: ReadonlyArray<{ id: ImagePresetName; label: MessageKey }> = [
     { id: 'natural', label: 'Natural' },
     { id: 'vivid', label: 'Vivo' },
     { id: 'cinema', label: 'Cine' },
     { id: 'bw', label: 'B/N' },
+  ];
+
+  const detectors: ReadonlyArray<{
+    kind: DetectorKind;
+    id: string;
+    icon: string;
+    label: MessageKey;
+  }> = [
+    {
+      kind: 'face',
+      id: 'btnMobileFaceToggle',
+      icon: 'fa-scan-face',
+      label: 'Caras',
+    },
+    {
+      kind: 'blink',
+      id: 'btnMobileBlinkToggle',
+      icon: 'fa-eye',
+      label: 'Pestañeos',
+    },
+    {
+      kind: 'blob',
+      id: 'btnMobileBlobToggle',
+      icon: 'fa-droplet',
+      label: 'Color',
+    },
+  ];
+
+  const faceStyles = [
+    { id: 'box', label: 'Recuadro' },
+    { id: 'blur', label: 'Desenfoque' },
+    { id: 'both', label: 'Ambos' },
   ] as const;
+
+  const sliders = [
+    { key: 'exposure', label: 'Exposición', min: -100, max: 100, base: 0 },
+    { key: 'contrast', label: 'Contraste', min: 50, max: 180, base: 100 },
+    { key: 'saturation', label: 'Saturación', min: 0, max: 200, base: 100 },
+    { key: 'temperature', label: 'Temperatura', min: -100, max: 100, base: 0 },
+  ] as const;
+
+  const timerSteps = [0, 5, 10] as const;
 
   onMount(() =>
     captureChrome.subscribe((value) => {
-      if (value.mobileFxOpen !== effectsOpen) effectsOpen = value.mobileFxOpen;
+      if (value.mobileFxOpen !== sheetOpen) sheetOpen = value.mobileFxOpen;
     }),
   );
 
   $effect(() => {
-    if (!effectsOpen) return;
+    if (!sheetOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') adapter.closeEffects();
     };
@@ -38,54 +83,108 @@
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  const busy = $derived({
+    blob: false,
+    face: panel.detectors.faceBusy,
+    blink: panel.detectors.blinkBusy,
+  });
+
+  const faceStyle = $derived(
+    panel.faceShowBox && panel.faceShowBlur
+      ? 'both'
+      : panel.faceShowBlur
+        ? 'blur'
+        : 'box',
+  );
+
+  const timer = $derived(panel.image.captureTimerSeconds);
+  const showFxStrip = $derived(
+    chrome.cameraRunning && !chrome.recording && !chrome.countdownActive,
+  );
+  const showFaceRow = $derived(showFxStrip && panel.detectors.face);
+  const showColorRow = $derived(showFxStrip && panel.detectors.blob);
+
   function checkedValue(event: Event): boolean {
     return (event.currentTarget as HTMLInputElement).checked;
   }
 
-  function text(value: string): string {
-    return isMessageKey(value) ? m(value) : value;
+  function inputValue(event: Event): string {
+    return (event.currentTarget as HTMLInputElement).value;
   }
 
-  function numberValue(event: Event): number {
-    return parseInt((event.currentTarget as HTMLSelectElement).value, 10);
+  function nextTimer() {
+    const index = timerSteps.indexOf(timer as (typeof timerSteps)[number]);
+    adapter.setCaptureTimer(timerSteps[(index + 1) % timerSteps.length]);
   }
 
-  function toggleDetector(type: DetectorKind, enabled: boolean) {
-    adapter.toggleDetector(type, !enabled);
+  function setFaceStyle(style: (typeof faceStyles)[number]['id']) {
+    // Turn the new flag on first: the detector never allows both off.
+    if (style === 'box') {
+      adapter.setFaceVisual('box', true);
+      adapter.setFaceVisual('blur', false);
+    } else if (style === 'blur') {
+      adapter.setFaceVisual('blur', true);
+      adapter.setFaceVisual('box', false);
+    } else {
+      adapter.setFaceVisual('box', true);
+      adapter.setFaceVisual('blur', true);
+    }
+  }
+
+  function sliderValue(key: (typeof sliders)[number]['key']): number {
+    return panel.image[key];
+  }
+
+  function signed(value: number, base: number): string {
+    const delta = value - base;
+    return delta > 0 ? `+${delta}` : String(delta);
+  }
+
+  function detectorLabel(kind: DetectorKind, label: MessageKey): string {
+    return busy[kind] ? m('Cargando…') : m(label);
   }
 </script>
 
-{#snippet palette(
+{#snippet swatches(
   color: string,
-  label: string,
+  label: MessageKey,
   inputId: string,
   choose: (_next: string) => void,
+  disabled: boolean,
 )}
-  <div class="color-palette mobile-color-palette" aria-label={text(label)}>
+  <div class="m-swatches" role="group" aria-label={m(label)}>
     {#each PALETTE_COLORS as swatch (swatch)}
       <button
         type="button"
-        class={[
-          'color-palette-swatch',
-          { 'is-selected': color.toLowerCase() === swatch },
-        ]}
-        data-color={swatch}
+        class={['m-swatch', { 'is-selected': color.toLowerCase() === swatch }]}
         style:--swatch-color={swatch}
         aria-label={m('Usar color {color}', { color: swatch })}
         aria-pressed={color.toLowerCase() === swatch}
+        {disabled}
         onclick={() => choose(swatch)}
       ></button>
     {/each}
-    <button
-      type="button"
-      class="color-palette-custom"
-      onclick={(event) => {
-        const host = event.currentTarget.parentElement?.parentElement;
-        host?.querySelector<HTMLInputElement>(`#${inputId}`)?.click();
-      }}
+    <label
+      class={[
+        'm-swatch m-swatch-custom',
+        {
+          'is-selected': !PALETTE_COLORS.some(
+            (swatch) => swatch === color.toLowerCase(),
+          ),
+        },
+      ]}
+      style:--swatch-color={color}
+      title={m('Personalizado')}
     >
-      {m('Personalizado')}
-    </button>
+      <span class="visually-hidden">{m('Personalizado')}</span>
+      <input
+        type="color"
+        id={inputId}
+        value={color}
+        {disabled}
+        oninput={(event) => choose(inputValue(event))}
+      />
+    </label>
   </div>
 {/snippet}
 
@@ -94,184 +193,219 @@
   id="mobileHud"
   aria-label={m('Controles rápidos para mobile')}
 >
+  {#if showFxStrip}
+    <div class="m-rail" role="toolbar" aria-label={m('Cámara')}>
+      {#if camera.canSwitchFacing}
+        <button
+          type="button"
+          class="m-rail-btn"
+          id="btnMobileSwitchCamera"
+          aria-label={m('Cambiar cámara')}
+          disabled={camera.selectDisabled}
+          onclick={() => adapter.switchCamera()}
+        >
+          <i class="fa-solid fa-switch-camera" aria-hidden="true"></i>
+          <span>{m('Cambiar')}</span>
+        </button>
+      {/if}
+      {#if camera.frontFacing}
+        <button
+          type="button"
+          class={['m-rail-btn', { 'is-active': camera.previewMirrored }]}
+          id="btnMobileMirror"
+          aria-pressed={camera.previewMirrored}
+          title={m(
+            'Ver la cámara frontal como un espejo. Las fotos y videos se guardan sin espejar.',
+          )}
+          onclick={() => adapter.toggleMirror()}
+        >
+          <i class="fa-solid fa-flip-horizontal" aria-hidden="true"></i>
+          <span>{m('Espejo')}</span>
+        </button>
+      {/if}
+      <button
+        type="button"
+        class={['m-rail-btn', { 'is-active': timer > 0 }]}
+        id="btnMobileTimer"
+        aria-label={timer > 0
+          ? m('Temporizador de foto: {seconds} segundos', { seconds: timer })
+          : m('Temporizador de foto: apagado')}
+        disabled={chrome.lockCaptureSettings}
+        onclick={nextTimer}
+      >
+        <i class="fa-solid fa-timer" aria-hidden="true"></i>
+        <span aria-hidden="true">{timer > 0 ? `${timer} s` : m('Demora')}</span>
+      </button>
+    </div>
+  {/if}
+
+  <div class={['m-fx', { hidden: !showFxStrip }]} id="mobileFxStrip">
+    {#if showFaceRow}
+      <div class="m-context" id="mobileFaceRow">
+        <div
+          class="seg m-seg"
+          role="radiogroup"
+          aria-label={m('Cómo marcar las caras')}
+        >
+          {#each faceStyles as style (style.id)}
+            <button
+              type="button"
+              role="radio"
+              class={['seg-btn', { 'is-active': faceStyle === style.id }]}
+              aria-checked={faceStyle === style.id}
+              data-face-style={style.id}
+              disabled={chrome.lockDetectors}
+              onclick={() => setFaceStyle(style.id)}>{m(style.label)}</button
+            >
+          {/each}
+        </div>
+      </div>
+    {/if}
+    {#if showColorRow}
+      <div class="m-context" id="mobileColorRow">
+        <button
+          type="button"
+          class="m-context-btn"
+          id="btnMobileColorPick"
+          aria-label={m('Elegir color')}
+          disabled={!chrome.blobEnabled || chrome.lockDetectors}
+          onclick={() => adapter.pickColor()}
+        >
+          <i class="fa-solid fa-eyedropper" aria-hidden="true"></i>
+          <span aria-hidden="true">{m('Elegir color')}</span>
+        </button>
+        {@render swatches(
+          panel.blobColor,
+          'Paleta de objetos',
+          'inpMobileBlobColor',
+          (color) => adapter.setBlobColor(color),
+          !chrome.blobEnabled || chrome.lockDetectors,
+        )}
+      </div>
+    {/if}
+    <div class="m-strip" role="toolbar" aria-label={m('Efectos')}>
+      <div class="m-strip-group" role="radiogroup" aria-label={m('Aspecto')}>
+        {#each presets as preset (preset.id)}
+          <button
+            type="button"
+            role="radio"
+            class={[
+              'm-chip',
+              { 'is-active': panel.activePreset === preset.id },
+            ]}
+            data-mobile-preset={preset.id}
+            aria-checked={panel.activePreset === preset.id}
+            onclick={() => adapter.applyPreset(preset.id)}
+          >
+            <span class={['m-look', `m-look-${preset.id}`]} aria-hidden="true"
+            ></span>
+            <span>{m(preset.label)}</span>
+          </button>
+        {/each}
+      </div>
+      <div class="m-strip-group" role="group" aria-label={m('Detectores')}>
+        {#each detectors as detector (detector.kind)}
+          <button
+            type="button"
+            class={[
+              'm-chip',
+              {
+                'is-active': panel.detectors[detector.kind],
+                'is-busy': busy[detector.kind],
+              },
+            ]}
+            id={detector.id}
+            aria-pressed={panel.detectors[detector.kind]}
+            aria-busy={busy[detector.kind]}
+            disabled={chrome.lockDetectors || busy[detector.kind]}
+            onclick={() =>
+              adapter.toggleDetector(
+                detector.kind,
+                !panel.detectors[detector.kind],
+              )}
+          >
+            <i class={['fa-solid', detector.icon]} aria-hidden="true"></i>
+            <span>{detectorLabel(detector.kind, detector.label)}</span>
+          </button>
+        {/each}
+      </div>
+    </div>
+  </div>
+
   <div
-    class={['mobile-fx-backdrop', { hidden: !effectsOpen }]}
+    class={['mobile-fx-backdrop', { hidden: !sheetOpen }]}
     id="mobileFxBackdrop"
-    role="button"
-    tabindex="-1"
-    aria-label={m('Cerrar panel de efectos')}
+    aria-hidden="true"
     onclick={() => adapter.closeEffects()}
-    onkeydown={(event) => {
-      if (event.key === 'Enter' || event.key === ' ') adapter.closeEffects();
-    }}
   ></div>
-  <div class={['mobile-fx-panel', { hidden: !effectsOpen }]} id="mobileFxPanel">
+  <div
+    class={['mobile-fx-panel', { hidden: !sheetOpen }]}
+    id="mobileFxPanel"
+    role="dialog"
+    aria-modal="false"
+    aria-labelledby="mobileFxTitle"
+  >
     <div class="mobile-fx-header">
-      <span>{m('Ajustes')}</span>
+      <h2 id="mobileFxTitle">{m('Ajustes')}</h2>
       <button
         type="button"
         class="mobile-fx-close"
         id="btnMobileFxClose"
-        aria-label={m('Cerrar panel de efectos')}
+        aria-label={m('Cerrar ajustes')}
         onclick={() => adapter.closeEffects()}
       >
-        <i class="fa-solid fa-xmark"></i>
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
       </button>
     </div>
-    <span class="mobile-fx-group-title">{m('Aspecto')}</span>
-    <div class="mobile-preset-row">
-      {#each presets as preset (preset.id)}
+
+    <section class="m-sheet-group" aria-labelledby="mobileImageTitle">
+      <div class="m-sheet-title">
+        <h3 id="mobileImageTitle">{m('Imagen')}</h3>
         <button
           type="button"
-          class={[
-            'mobile-preset-chip',
-            { 'is-active': panel.activePreset === preset.id },
-          ]}
-          data-mobile-preset={preset.id}
-          aria-pressed={panel.activePreset === preset.id}
-          onclick={() => adapter.applyPreset(preset.id)}
+          class="m-text-btn"
+          id="btnMobileResetImage"
+          onclick={() => adapter.resetImage()}>{m('Restablecer')}</button
         >
-          {m(preset.label)}
-        </button>
+      </div>
+      {#each sliders as slider (slider.key)}
+        <label class="m-slider">
+          <span class="m-slider-label">
+            <span>{m(slider.label)}</span>
+            <output>{signed(sliderValue(slider.key), slider.base)}</output>
+          </span>
+          <input
+            type="range"
+            id={`sldMobile-${slider.key}`}
+            min={slider.min}
+            max={slider.max}
+            step="1"
+            value={sliderValue(slider.key)}
+            oninput={(event) =>
+              adapter.setImageNumber(
+                slider.key,
+                parseInt(inputValue(event), 10),
+              )}
+          />
+        </label>
       {/each}
-    </div>
-    <label class="mobile-inline-field">
-      <span>{m('Temporizador')}</span>
-      <div class="select-wrapper mobile-select-wrapper">
-        <select
-          id="selMobileCaptureTimer"
-          aria-label={m('Temporizador de foto')}
-          disabled={chrome.lockCaptureSettings}
-          value={String(panel.image.captureTimerSeconds)}
-          onchange={(event) => adapter.setCaptureTimer(numberValue(event))}
-        >
-          <option value="0">{m('Sin temporizador')}</option>
-          <option value="5">{m('5 segundos')}</option>
-          <option value="10">{m('10 segundos')}</option>
-        </select>
+    </section>
+
+    <section class="m-sheet-group" aria-labelledby="mobileFaceTitle">
+      <div class="m-sheet-title">
+        <h3 id="mobileFaceTitle">{m('Caras')}</h3>
       </div>
-    </label>
-    <span class="mobile-fx-group-title">{m('Detectores')}</span>
-    <div class="mobile-fx-grid">
-      <button
-        type="button"
-        class={['mobile-chip-btn', { 'is-active': panel.detectors.blob }]}
-        id="btnMobileBlobToggle"
-        aria-pressed={panel.detectors.blob}
-        disabled={chrome.lockDetectors}
-        onclick={() => toggleDetector('blob', panel.detectors.blob)}
-      >
-        <i class="fa-solid fa-droplet" aria-hidden="true"></i>{m('Color')}
-      </button>
-      <button
-        type="button"
-        class={['mobile-chip-btn', { 'is-active': panel.detectors.face }]}
-        id="btnMobileFaceToggle"
-        aria-pressed={panel.detectors.face}
-        disabled={chrome.lockDetectors || panel.detectors.faceBusy}
-        onclick={() => toggleDetector('face', panel.detectors.face)}
-      >
-        <i class="fa-solid fa-scan-face" aria-hidden="true"></i>{m('Caras')}
-      </button>
-      <button
-        type="button"
-        class={['mobile-chip-btn', { 'is-active': panel.detectors.blink }]}
-        id="btnMobileBlinkToggle"
-        aria-pressed={panel.detectors.blink}
-        disabled={chrome.lockDetectors || panel.detectors.blinkBusy}
-        onclick={() => toggleDetector('blink', panel.detectors.blink)}
-      >
-        <i class="fa-solid fa-eye" aria-hidden="true"></i>{m('Pestañeos')}
-      </button>
-      <button
-        type="button"
-        class="mobile-chip-btn"
-        id="btnMobileColorPick"
-        disabled={!chrome.blobEnabled ||
-          !chrome.cameraRunning ||
-          chrome.lockDetectors}
-        onclick={() => adapter.pickColor()}
-      >
-        <i class="fa-solid fa-eyedropper"></i>
-        <span>{m('Elegir color')}</span>
-      </button>
-    </div>
-    <label class="mobile-inline-field face-visual-toggles">
-      <span>{m('Caras')}</span>
-      <div class="face-visual-toggle-row">
-        <label class="checkbox-group">
-          <input
-            type="checkbox"
-            id="chkMobileFaceShowBox"
-            checked={panel.faceShowBox}
-            onchange={(event) =>
-              adapter.setFaceVisual('box', checkedValue(event))}
-          />
-          <span>{m('Recuadro')}</span>
-        </label>
-        <label class="checkbox-group">
-          <input
-            type="checkbox"
-            id="chkMobileFaceShowBlur"
-            checked={panel.faceShowBlur}
-            onchange={(event) =>
-              adapter.setFaceVisual('blur', checkedValue(event))}
-          />
-          <span>{m('Desenfoque')}</span>
-        </label>
-      </div>
-    </label>
-    <div class="mobile-color-row">
-      <label class="mobile-color-chip">
-        <span>Color</span>
-        <input
-          type="color"
-          id="inpMobileBlobColor"
-          value={panel.blobColor}
-          aria-label={m('Color tracking objetos')}
-          disabled={!chrome.blobEnabled || chrome.lockDetectors}
-          oninput={(event) =>
-            adapter.setBlobColor(
-              (event.currentTarget as HTMLInputElement).value,
-            )}
-        />
-      </label>
-      {@render palette(
-        panel.blobColor,
-        'Paleta de objetos',
-        'inpMobileBlobColor',
-        (color) => adapter.setBlobColor(color),
-      )}
-      <label
-        class={['mobile-color-chip', { hidden: !panel.showFaceBoxVisuals }]}
-        id="mobileFaceColorChip"
-      >
-        <span>{m('Cara')}</span>
-        <input
-          type="color"
-          id="inpMobileFaceColor"
-          value={panel.faceColor}
-          aria-label={m('Color tracking caras')}
-          disabled={!chrome.faceEnabled || chrome.lockDetectors}
-          oninput={(event) =>
-            adapter.setFaceColor(
-              (event.currentTarget as HTMLInputElement).value,
-            )}
-        />
-      </label>
-      {@render palette(
+      <span class="m-field-caption">{m('Color del recuadro')}</span>
+      {@render swatches(
         panel.faceColor,
         'Paleta de caras',
         'inpMobileFaceColor',
         (color) => adapter.setFaceColor(color),
+        false,
       )}
-    </div>
-    <div
-      class={['mobile-face-label-wrap', { hidden: !panel.showFaceBoxVisuals }]}
-      id="mobileFaceLabelWrap"
-    >
+      <span class="m-field-caption">{m('Etiqueta sobre el recuadro')}</span>
       <div
-        class="seg"
+        class="seg m-seg"
         role="radiogroup"
         aria-label={m('Etiqueta sobre el recuadro')}
       >
@@ -284,62 +418,61 @@
               { 'is-active': panel.faceLabelMode === mode.id },
             ]}
             aria-checked={panel.faceLabelMode === mode.id}
-            disabled={!chrome.faceEnabled || chrome.lockDetectors}
             onclick={() => adapter.setFaceLabelMode(mode.id)}
             >{m(mode.label)}</button
           >
         {/each}
       </div>
-      <input
-        type="text"
-        id="inpMobileFaceLabel"
-        class={[
-          'mobile-text-input',
-          { hidden: panel.faceLabelMode !== 'text' },
-        ]}
-        maxlength="28"
-        placeholder={m('Texto del recuadro')}
-        value={panel.faceLabel}
-        disabled={!chrome.faceEnabled || chrome.lockDetectors}
-        oninput={(event) =>
-          adapter.setFaceLabel((event.currentTarget as HTMLInputElement).value)}
-        onblur={(event) =>
-          adapter.commitFaceLabel(
-            (event.currentTarget as HTMLInputElement).value,
-          )}
-      />
-    </div>
+      {#if panel.faceLabelMode === 'text'}
+        <input
+          type="text"
+          id="inpMobileFaceLabel"
+          class="m-text-input"
+          maxlength="28"
+          placeholder={m('Texto del recuadro')}
+          aria-label={m('Texto del recuadro')}
+          value={panel.faceLabel}
+          oninput={(event) => adapter.setFaceLabel(inputValue(event))}
+          onblur={(event) => adapter.commitFaceLabel(inputValue(event))}
+        />
+      {/if}
+    </section>
+
+    <section class="m-sheet-group" aria-labelledby="mobileCaptureTitle">
+      <div class="m-sheet-title">
+        <h3 id="mobileCaptureTitle">{m('Captura')}</h3>
+      </div>
+      <label class="m-switch">
+        <span>{m('Sonido de obturador')}</span>
+        <input
+          type="checkbox"
+          role="switch"
+          id="chkMobileShutterSound"
+          checked={panel.image.shutterSound}
+          onchange={(event) => adapter.setShutterSound(checkedValue(event))}
+        />
+      </label>
+    </section>
   </div>
+
   <div class="mobile-hud-bottom">
     <button
       type="button"
-      class={['mobile-dock-btn', { 'is-active': effectsOpen }]}
+      class={['mobile-dock-btn', { 'is-active': sheetOpen }]}
       id="btnMobileEffectsDock"
       aria-controls="mobileFxPanel"
-      aria-expanded={effectsOpen}
+      aria-expanded={sheetOpen}
       disabled={chrome.previewOpen}
       onclick={() => adapter.toggleEffects()}
     >
-      <i class="fa-solid fa-sliders"></i>
+      <span class="mobile-dock-ring" aria-hidden="true">
+        <i class="fa-solid fa-sliders"></i>
+      </span>
       <span>{m('Ajustes')}</span>
     </button>
     <button
       type="button"
-      class={[
-        'mobile-dock-btn mobile-mirror-btn',
-        { 'is-active': panel.orientation.flipH },
-      ]}
-      id="btnMobileMirror"
-      aria-pressed={panel.orientation.flipH}
-      title={m('Espejo en vista y captura')}
-      onclick={() => adapter.toggleMirror()}
-    >
-      <i class="fa-solid fa-arrows-left-right" aria-hidden="true"></i>
-      <span>{m('Espejo')}</span>
-    </button>
-    <button
-      type="button"
-      class={['mobile-capture-btn', { 'is-countdown': chrome.countdownActive }]}
+      class={['mobile-shutter', { 'is-countdown': chrome.countdownActive }]}
       id="btnMobileTakePhoto"
       aria-label={chrome.countdownActive
         ? m('Cancelar temporizador de foto')
@@ -351,17 +484,12 @@
       onclick={() => adapter.takePhoto()}
     >
       {#if chrome.countdownActive}
-        <i class="fa-solid fa-xmark"></i>
-      {:else}
-        <i class="fa-solid fa-camera"></i>
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
       {/if}
     </button>
     <button
       type="button"
-      class={[
-        'mobile-capture-btn record',
-        { 'is-recording': chrome.recording },
-      ]}
+      class={['mobile-record', { 'is-recording': chrome.recording }]}
       id="btnMobileRecord"
       aria-label={chrome.recording ? m('Detener grabación') : m('Grabar video')}
       disabled={(!chrome.cameraRunning && !chrome.recording) ||
@@ -369,11 +497,10 @@
         chrome.countdownActive}
       onclick={() => adapter.toggleRecording()}
     >
-      {#if chrome.recording}
-        <i class="fa-solid fa-stop"></i>
-      {:else}
-        <i class="fa-solid fa-circle-dot"></i>
-      {/if}
+      <span class="mobile-record-mark" aria-hidden="true"></span>
+      <span class="mobile-record-label" aria-hidden="true"
+        >{chrome.recording ? m('Detener') : m('Video')}</span
+      >
     </button>
   </div>
 </div>

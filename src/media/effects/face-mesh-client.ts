@@ -101,6 +101,99 @@ export function createFaceMesh(
   return mainThreadMesh(options);
 }
 
+/**
+ * Options shared by every detector. Refined landmarks sharpen the eyelids
+ * that blink detection measures, and Pestañeos reads them from the face
+ * detector when both are on. One option set lets a pooled instance move
+ * between detectors without rebuilding its graph.
+ */
+export const FACE_MESH_SETTINGS: Readonly<FaceMeshSettings> = Object.freeze({
+  maxNumFaces: 2,
+  refineLandmarks: true,
+  minDetectionConfidence: 0.5,
+  minTrackingConfidence: 0.5,
+});
+
+export interface PooledFaceMesh {
+  mesh: FaceMesh<FaceSource>;
+  ready: Promise<void>;
+}
+
+// Initializing FaceMesh downloads ~10 MB and compiles WASM on the main thread
+// (over a second of frozen UI on a phone). A released instance waits here so
+// turning a detector off and on again is instant; it is closed after a while
+// to give the memory back.
+const IDLE_CLOSE_MS = 90_000;
+let idleMesh: {
+  entry: PooledFaceMesh;
+  timer: ReturnType<typeof setTimeout>;
+} | null = null;
+const failedMeshes = new WeakSet<PooledFaceMesh>();
+
+function closeQuietly(mesh: FaceMesh<FaceSource>) {
+  try {
+    const result = mesh.close();
+    result?.catch?.((error: unknown) => {
+      console.warn('FaceMesh: no se pudo cerrar.', error);
+    });
+  } catch (error) {
+    console.warn('FaceMesh: no se pudo cerrar.', error);
+  }
+}
+
+export function acquireFaceMesh(): PooledFaceMesh {
+  if (idleMesh) {
+    clearTimeout(idleMesh.timer);
+    const { entry } = idleMesh;
+    idleMesh = null;
+    return entry;
+  }
+  const mesh = createFaceMesh();
+  mesh.setOptions({ ...FACE_MESH_SETTINGS });
+  const entry: PooledFaceMesh = { mesh, ready: Promise.resolve() };
+  entry.ready = mesh.initialize().catch((error: unknown) => {
+    failedMeshes.add(entry);
+    throw error;
+  });
+  return entry;
+}
+
+export function releaseFaceMesh(entry: PooledFaceMesh) {
+  entry.mesh.onResults(() => {});
+  if (idleMesh || failedMeshes.has(entry)) {
+    closeQuietly(entry.mesh);
+    return;
+  }
+  const timer = setTimeout(() => {
+    if (idleMesh?.entry !== entry) return;
+    idleMesh = null;
+    closeQuietly(entry.mesh);
+  }, IDLE_CLOSE_MS);
+  idleMesh = { entry, timer };
+}
+
+/** Close the pooled instance now, e.g. when the page goes away. */
+export function disposeIdleFaceMesh() {
+  if (!idleMesh) return;
+  clearTimeout(idleMesh.timer);
+  const { entry } = idleMesh;
+  idleMesh = null;
+  closeQuietly(entry.mesh);
+}
+
+/**
+ * Minimum gap between inferences. FaceMesh blocks the main thread while it
+ * runs, so a slow device gets at most a third of each frame budget for it;
+ * smoothing on the boxes hides the lower detection rate.
+ */
+export function adaptiveInferenceInterval(
+  configuredMs: number,
+  lastInferenceMs: number,
+) {
+  if (configuredMs === 0) return 0;
+  return Math.max(configuredMs, Math.min(400, Math.round(lastInferenceMs * 2)));
+}
+
 export class FaceMeshClient implements FaceMesh<FaceSource> {
   private readonly settings: FaceMeshSettings = {};
   private callback: (results: FaceMeshResults) => void = () => {};

@@ -25,7 +25,14 @@ import {
   shouldAppendFinalFrame,
 } from '../src/media/video-export.ts';
 import { CameraManager } from '../src/media/camera-manager.ts';
-import { createFaceMesh } from '../src/media/effects/face-mesh-client.ts';
+import {
+  acquireFaceMesh,
+  adaptiveInferenceInterval,
+  createFaceMesh,
+  disposeIdleFaceMesh,
+  releaseFaceMesh,
+} from '../src/media/effects/face-mesh-client.ts';
+import { canWarmFaceMesh } from '../src/media/face-mesh-loader.ts';
 import {
   classifyCameraError,
   getCameraStatePresentation,
@@ -601,6 +608,8 @@ function checkBlinkDetectionUsesRefinedEyeLandmarks() {
   const restoreFaceMesh = mockGlobal('FaceMesh', FaceMesh);
   const effect = new BlinkDetection();
   effect.dispose();
+  assert.equal(closeCalls, 0, 'a released FaceMesh waits for reuse');
+  disposeIdleFaceMesh();
   restoreFaceMesh();
   assert.equal(
     options.refineLandmarks,
@@ -617,7 +626,11 @@ function checkBlinkDetectionUsesRefinedEyeLandmarks() {
     0.35,
     'eye smoothing must prioritize low latency',
   );
-  assert.equal(closeCalls, 1, 'disabled blink detection must close FaceMesh');
+  assert.equal(
+    closeCalls,
+    1,
+    'disabled blink detection must close FaceMesh once the pool lets go',
+  );
 }
 
 async function checkBlinkCallbackClearsWhenBlobDisabled() {
@@ -660,6 +673,7 @@ function checkFaceDetectionUsesRefinedEyeLandmarks() {
   const restoreFaceMesh = mockGlobal('FaceMesh', FaceMesh);
   const effect = new FaceDetection();
   effect.dispose();
+  disposeIdleFaceMesh();
   restoreFaceMesh();
   restoreDocument();
   assert.equal(
@@ -684,7 +698,11 @@ function checkFaceDetectionUsesRefinedEyeLandmarks() {
   );
   assert.equal(effect.showBox, true, 'face boxes must be enabled by default');
   assert.equal(effect.showBlur, false, 'face blur must be opt-in');
-  assert.equal(closeCalls, 1, 'disabled face detection must close FaceMesh');
+  assert.equal(
+    closeCalls,
+    1,
+    'disabled face detection must close FaceMesh once the pool lets go',
+  );
   effect.setConfig({ labelSize: 99 });
   assert.equal(
     effect.getConfig().labelSize,
@@ -3791,4 +3809,171 @@ function checkFaceLabelModes() {
 
 checkFaceLabelModes();
 
+function checkPreviewMirrorOnlyFlipsThePreview() {
+  const make = (flipH, previewMirror) =>
+    new PreviewRenderer({ flipH, previewMirror, rotation: 0 });
+  const mirrored = make(false, true);
+  assert.equal(mirrored.getFrameFlipH('preview'), true);
+  assert.equal(
+    mirrored.getFrameFlipH('recording'),
+    false,
+    'recordings must not carry the front-camera preview mirror',
+  );
+  assert.equal(mirrored.getFrameFlipH('capture'), false);
+  const both = make(true, true);
+  assert.equal(
+    both.getFrameFlipH('preview'),
+    false,
+    'a mirrored capture still looks like a mirror on screen',
+  );
+  assert.equal(both.getFrameFlipH('capture'), true);
+  assert.equal(make(false, false).getFrameFlipH('preview'), false);
+}
+
+function checkCameraFramesAreNeverAutoRotated() {
+  const renderer = new PreviewRenderer({
+    rotation: 0,
+    sourceMode: 'camera',
+  });
+  assert.deepEqual(
+    renderer.getEffectiveFrameDimensions(1280, 720),
+    { width: 1280, height: 720, effectiveRotation: 0 },
+    'a landscape frame on a narrow screen is cropped, never turned sideways',
+  );
+}
+
+function checkFaceBoxFollowsCroppedPreview() {
+  const restoreDocument = mockGlobal('document', {
+    createElement: () => ({ getContext: () => ({}) }),
+  });
+  const restoreFaceMesh = mockGlobal('FaceMesh', undefined);
+  const restoreConsole = mockGlobal('console', { ...console, warn() {} });
+  const face = new FaceDetection();
+  restoreConsole();
+  restoreFaceMesh();
+  restoreDocument();
+  const measured = face._measureFace([
+    { x: 0.45, y: 0.4 },
+    { x: 0.55, y: 0.6 },
+  ]);
+  face.frameMetrics = getVideoDrawMetrics({
+    canvasWidth: 400,
+    canvasHeight: 800,
+    sourceWidth: 1280,
+    sourceHeight: 720,
+    useCover: true,
+  });
+  const rect = face._getFaceRect(measured, 400, 800, 0);
+  const drawWidth = face.frameMetrics.drawWidth;
+  assert.ok(
+    Math.abs(rect.width - drawWidth * 0.1) <= 2,
+    'the box must use the cropped frame scale, not the canvas width',
+  );
+  assert.ok(Math.abs(rect.x + rect.width / 2 - 200) <= 2);
+  face.frameMetrics = getVideoDrawMetrics({
+    canvasWidth: 400,
+    canvasHeight: 800,
+    sourceWidth: 1280,
+    sourceHeight: 720,
+    useCover: true,
+    flipH: true,
+  });
+  const offCenter = face._measureFace([
+    { x: 0.6, y: 0.4 },
+    { x: 0.7, y: 0.6 },
+  ]);
+  const flipped = face._getFaceRect(offCenter, 400, 800, 0);
+  assert.ok(
+    flipped.x + flipped.width / 2 < 200,
+    'a mirrored preview moves the box to the mirrored side',
+  );
+}
+
+async function checkFaceMeshPoolReusesAndCloses() {
+  let created = 0;
+  let initialized = 0;
+  let closed = 0;
+  class FaceMesh {
+    constructor() {
+      created += 1;
+    }
+    setOptions() {}
+    onResults() {}
+    initialize() {
+      initialized += 1;
+      return Promise.resolve();
+    }
+    close() {
+      closed += 1;
+    }
+  }
+  const restore = mockGlobal('FaceMesh', FaceMesh);
+  try {
+    const first = acquireFaceMesh();
+    await first.ready;
+    releaseFaceMesh(first);
+    const second = acquireFaceMesh();
+    assert.equal(second.mesh, first.mesh, 'turning a detector back on reuses');
+    assert.equal(created, 1);
+    assert.equal(initialized, 1, 'a reused FaceMesh is not initialized again');
+    const third = acquireFaceMesh();
+    assert.notEqual(third.mesh, second.mesh, 'two detectors get two meshes');
+    releaseFaceMesh(second);
+    releaseFaceMesh(third);
+    assert.equal(closed, 1, 'only one released mesh waits for reuse');
+    disposeIdleFaceMesh();
+    assert.equal(closed, 2);
+  } finally {
+    disposeIdleFaceMesh();
+    restore();
+  }
+
+  class BrokenFaceMesh extends FaceMesh {
+    initialize() {
+      return Promise.reject(new Error('no_gl'));
+    }
+  }
+  const restoreBroken = mockGlobal('FaceMesh', BrokenFaceMesh);
+  try {
+    closed = 0;
+    const broken = acquireFaceMesh();
+    await broken.ready.catch(() => {});
+    releaseFaceMesh(broken);
+    assert.equal(closed, 1, 'a mesh that failed to start is never pooled');
+  } finally {
+    disposeIdleFaceMesh();
+    restoreBroken();
+  }
+}
+
+function checkAdaptiveInferenceInterval() {
+  assert.equal(adaptiveInferenceInterval(33, 10), 33, 'fast devices keep up');
+  assert.equal(
+    adaptiveInferenceInterval(66, 80),
+    160,
+    'slow devices leave two thirds of the time to rendering',
+  );
+  assert.equal(adaptiveInferenceInterval(66, 1000), 400, 'never stalls');
+  assert.equal(
+    adaptiveInferenceInterval(0, 80),
+    0,
+    'export analyzes every frame',
+  );
+}
+
+function checkFaceMeshWarmupOnlyOnUnmeteredLinks() {
+  assert.equal(canWarmFaceMesh(undefined), false);
+  assert.equal(canWarmFaceMesh({ type: 'wifi' }), true);
+  assert.equal(canWarmFaceMesh({ type: 'ethernet' }), true);
+  assert.equal(canWarmFaceMesh({ type: 'cellular' }), false);
+  assert.equal(canWarmFaceMesh({ type: 'wifi', saveData: true }), false);
+  assert.equal(canWarmFaceMesh({ effectiveType: '4g' }), false);
+}
+
+checkPreviewMirrorOnlyFlipsThePreview();
+checkCameraFramesAreNeverAutoRotated();
+checkFaceBoxFollowsCroppedPreview();
+await checkFaceMeshPoolReusesAndCloses();
+checkAdaptiveInferenceInterval();
+checkFaceMeshWarmupOnlyOnUnmeteredLinks();
 console.log('Unit check passed.');

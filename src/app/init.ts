@@ -14,6 +14,7 @@ interface WebcamStartup {
   flipH: boolean;
   flipV: boolean;
   rotation: number;
+  mirrorPreview: boolean;
   camera: Pick<
     WebcamCamera,
     | 'preferredDeviceId'
@@ -45,6 +46,7 @@ export async function initializeWebcam(
   signal?.throwIfAborted();
   const cfg = loadWebcamSettings(app.settingsStore);
   app.flipH = cfg.flipH === true;
+  app.mirrorPreview = cfg.mirrorPreview !== false;
 
   if (typeof cfg.flipV === 'boolean') app.flipV = cfg.flipV;
 

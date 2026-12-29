@@ -793,6 +793,18 @@ export const englishMessages = {
   'Cámara {n}': 'Camera {n}',
   'Más ajustes': 'More settings',
   Orientación: 'Orientation',
+  Captura: 'Capture',
+  'Cargando…': 'Loading…',
+  'Cerrar ajustes': 'Close settings',
+  'Cómo marcar las caras': 'How to mark faces',
+  Ambos: 'Both',
+  'Cambiar cámara': 'Switch camera',
+  Demora: 'Delay',
+  'Temporizador de foto: apagado': 'Photo timer: off',
+  'Temporizador de foto: {seconds} segundos': 'Photo timer: {seconds} seconds',
+  'Ver la cámara frontal como un espejo. Las fotos y videos se guardan sin espejar.':
+    'Show the front camera as a mirror. Photos and videos are saved unmirrored.',
+  Video: 'Video',
 } as const;
 
 export type MessageKey = keyof typeof englishMessages;

@@ -6,10 +6,13 @@ import type {
 } from '../../workers/face-mesh-protocol.ts';
 import type { FaceDetection } from './face-detection.ts';
 import {
-  createFaceMesh,
+  acquireFaceMesh,
+  adaptiveInferenceInterval,
   isFaceMeshLoaded,
   prepareFaceMeshInput,
+  releaseFaceMesh,
   type FaceFrameBuffer,
+  type PooledFaceMesh,
 } from './face-mesh-client.ts';
 
 type LandmarkSource = Pick<FaceDetection, 'getPrimaryFaceLandmarks'>;
@@ -21,7 +24,10 @@ type BlinkCallback = (eye: 'left' | 'right' | 'both' | 'none') => void;
  */
 export class BlinkDetection {
   // MediaPipe Face Mesh
-  faceMesh: ReturnType<typeof createFaceMesh> | null = null;
+  faceMesh: PooledFaceMesh['mesh'] | null = null;
+  private pooledMesh: PooledFaceMesh | null = null;
+  _inferenceStartTs = 0;
+  _inferenceMs = 0;
   ready = false;
   initError: unknown = null;
   initPromise: Promise<void> | null = null;
@@ -95,23 +101,16 @@ export class BlinkDetection {
         return;
       }
 
-      const mesh = createFaceMesh();
+      const pooled = acquireFaceMesh();
+      const { mesh } = pooled;
+      this.pooledMesh = pooled;
       this.faceMesh = mesh;
-
-      this.faceMesh.setOptions({
-        maxNumFaces: 1,
-        refineLandmarks: true,
-        minDetectionConfidence: 0.5,
-        minTrackingConfidence: 0.5,
-      });
 
       mesh.onResults((results) => {
         if (this.faceMesh === mesh) this._onFaceMeshResults(results);
       });
 
-      // Send a dummy frame to initialize
-      this.initPromise = mesh
-        .initialize()
+      this.initPromise = pooled.ready
         .then(() => {
           if (this.faceMesh !== mesh) return;
           this.ready = true;
@@ -130,6 +129,13 @@ export class BlinkDetection {
 
   _onFaceMeshResults(results: FaceMeshResults) {
     this._faceMeshProcessing = false;
+    if (this._inferenceStartTs) {
+      const elapsed = performance.now() - this._inferenceStartTs;
+      this._inferenceMs = this._inferenceMs
+        ? this._inferenceMs * 0.7 + elapsed * 0.3
+        : elapsed;
+      this._inferenceStartTs = 0;
+    }
 
     if (results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
       const landmarks = results.multiFaceLandmarks[0];
@@ -205,25 +211,11 @@ export class BlinkDetection {
   }
 
   _disposeOwnFaceMesh() {
-    if (!this.faceMesh) return;
-    const mesh = this.faceMesh;
+    const pooled = this.pooledMesh;
+    this.pooledMesh = null;
     this.faceMesh = null;
     this._faceMeshProcessing = false;
-    try {
-      if (typeof mesh.close === 'function') {
-        const closeResult = mesh.close();
-        if (closeResult && typeof closeResult.catch === 'function') {
-          closeResult.catch((e) => {
-            console.warn(
-              'BlinkDetection: could not close own FaceMesh instance.',
-              e,
-            );
-          });
-        }
-      }
-    } catch (e) {
-      console.warn('BlinkDetection: could not close own FaceMesh instance.', e);
-    }
+    if (pooled) releaseFaceMesh(pooled);
   }
 
   setLandmarkSource(source: LandmarkSource | null) {
@@ -312,13 +304,14 @@ export class BlinkDetection {
       video.readyState >= 2
     ) {
       const now = performance.now();
-      if (
-        processIntervalMs !== 0 &&
-        now - this._lastProcessTs < processIntervalMs
-      )
-        return;
+      const ownInterval = adaptiveInferenceInterval(
+        processIntervalMs,
+        this._inferenceMs,
+      );
+      if (ownInterval !== 0 && now - this._lastProcessTs < ownInterval) return;
       this._lastProcessTs = now;
       this._faceMeshProcessing = true;
+      this._inferenceStartTs = now;
       // Only reachable when there is no shared `landmarkSource` (Face
       // detector off) - counts here should stay at 0 whenever Face + Blink
       // are both active, confirming the shared-inference path is used.

@@ -198,7 +198,19 @@ try {
       whenAppReady(() => app.preferences.setMobileFxPanelVisible(false));
     },
     toggleMirror: () => {
-      whenAppReady(() => app.preferences.toggleMirrorQuick());
+      whenAppReady(() => app.preferences.toggleMirrorPreview());
+    },
+    switchCamera: () => {
+      whenAppReady(() => void app.camera.switchFacing());
+    },
+    setImageNumber: (key, value) => {
+      whenAppReady(() => app.preferences.setPanelImageNumber(key, value));
+    },
+    resetImage: () => {
+      whenAppReady(() => app.preferences.resetImageAdjustments());
+    },
+    setShutterSound: (checked) => {
+      whenAppReady(() => app.preferences.setPanelShutterSound(checked));
     },
     takePhoto: () => {
       whenAppReady(() => {

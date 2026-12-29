@@ -51,6 +51,8 @@ export class WebcamApplication {
   flipH = false;
   flipV = false;
   rotation = 0;
+  /** User preference: show the front camera as a mirror. Captures stay unmirrored. */
+  mirrorPreview = true;
   isRunning = false;
   isPageVisible = document.visibilityState !== 'hidden';
   mobileFxOpen = false;
@@ -60,6 +62,15 @@ export class WebcamApplication {
   private editorLoad: Promise<VideoEditorSession | null> | null = null;
   private editorLoadAttempt = 0;
   private signal: AbortSignal | undefined;
+
+  /** The preview is drawn mirrored on top of the capture transform. */
+  get previewMirror(): boolean {
+    return (
+      this.sourceMode === 'camera' &&
+      this.mirrorPreview &&
+      this.camera.isFrontFacing
+    );
+  }
 
   async start() {
     const lifecycle = bindWebcamEvents(this);

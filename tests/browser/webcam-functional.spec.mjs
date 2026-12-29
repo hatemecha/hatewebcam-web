@@ -1,3 +1,4 @@
+import { devices } from '@playwright/test';
 import { expect, test } from './fixtures.mjs';
 import { PreviewRenderer } from '../../src/presentation/preview-renderer.ts';
 import { DEFAULT_IMAGE_SETTINGS } from '../../src/domain/constants.ts';
@@ -453,4 +454,155 @@ test('simplified recording filters preserve pixel colors', async ({ page }) => {
     return maxDifference;
   }, filters);
   expect(difference).toBeLessThanOrEqual(1);
+});
+
+test.describe('phone camera', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    userAgent: devices['Pixel 7'].userAgent,
+  });
+
+  async function openPhoneCamera(page) {
+    await page.goto('/');
+    await expect(page.locator('#previewPlaceholder')).toHaveClass(/hidden/);
+    await expect(page.locator('#btnMobileTakePhoto')).toBeEnabled();
+  }
+
+  // Left half red, right half blue: tells a mirrored frame from a plain one.
+  async function installSplitCamera(page) {
+    await page.addInitScript(() => {
+      const mediaDevices = navigator.mediaDevices;
+      mediaDevices.getUserMedia = async () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 640;
+        canvas.height = 480;
+        canvas.style.cssText =
+          'position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0';
+        document.documentElement.appendChild(canvas);
+        const ctx = canvas.getContext('2d');
+        const paint = () => {
+          ctx.fillStyle = '#ff0000';
+          ctx.fillRect(0, 0, 320, 480);
+          ctx.fillStyle = '#0000ff';
+          ctx.fillRect(320, 0, 320, 480);
+        };
+        paint();
+        setInterval(paint, 40);
+        return canvas.captureStream(25);
+      };
+    });
+  }
+
+  const leftEdgeColor = (page, selector) =>
+    page.locator(selector).evaluate(async (node) => {
+      let source = node;
+      if (node instanceof HTMLImageElement) {
+        await node.decode();
+        source = document.createElement('canvas');
+        source.width = node.naturalWidth;
+        source.height = node.naturalHeight;
+        source.getContext('2d').drawImage(node, 0, 0);
+      }
+      const ctx = source.getContext('2d');
+      const [r, , b] = ctx.getImageData(4, source.height >> 1, 1, 1).data;
+      return r > b ? 'red' : 'blue';
+    });
+
+  test('the selfie preview is a mirror and captures are not', async ({
+    page,
+  }) => {
+    await installSplitCamera(page);
+    await openPhoneCamera(page);
+    const mirror = page.locator('#btnMobileMirror');
+    await expect(mirror).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => leftEdgeColor(page, '#previewCanvas')).toBe('blue');
+
+    await page.locator('#btnMobileTakePhoto').click();
+    await expect(page.locator('#capturePreviewImage')).toBeVisible();
+    expect(await leftEdgeColor(page, '#capturePreviewImage')).toBe('red');
+    await page.locator('#btnDiscardCapture').click();
+
+    await mirror.click();
+    await expect(mirror).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(() => leftEdgeColor(page, '#previewCanvas')).toBe('red');
+    await page.reload();
+    await expect(page.locator('#btnMobileTakePhoto')).toBeEnabled();
+    await expect(page.locator('#btnMobileMirror')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+  });
+
+  test('a landscape camera fills the portrait preview without turning', async ({
+    page,
+  }) => {
+    await installSplitCamera(page);
+    await openPhoneCamera(page);
+    const size = await page
+      .locator('#previewCanvas')
+      .evaluate((canvas) => [canvas.width, canvas.height]);
+    expect(size[1]).toBeGreaterThan(size[0]);
+    // Turned 90°, the split would run top/bottom; cropped, it stays left/right.
+    const halves = await page.locator('#previewCanvas').evaluate((canvas) => {
+      const ctx = canvas.getContext('2d');
+      const at = (x, y) => {
+        const [r, , b] = ctx.getImageData(x, y, 1, 1).data;
+        return r > b ? 'red' : 'blue';
+      };
+      const midX = canvas.width >> 1;
+      return {
+        top: at(midX - 20, 10),
+        bottom: at(midX - 20, canvas.height - 10),
+      };
+    });
+    expect(halves.top).toBe(halves.bottom);
+  });
+
+  test('effects are one tap away and the timer cycles on the preview', async ({
+    page,
+  }) => {
+    await openPhoneCamera(page);
+    await page.locator('[data-mobile-preset="bw"]').click();
+    await expect(page.locator('[data-mobile-preset="bw"]')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await page.locator('#btnMobileBlobToggle').click();
+    await expect(page.locator('#btnMobileBlobToggle')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(page.locator('#mobileColorRow')).toBeVisible();
+    await page.locator('#btnMobileBlobToggle').click();
+    await expect(page.locator('#mobileColorRow')).toHaveCount(0);
+
+    const timer = page.locator('#btnMobileTimer');
+    await expect(timer).toHaveAccessibleName('Temporizador de foto: apagado');
+    await timer.click();
+    await expect(timer).toHaveAccessibleName(
+      'Temporizador de foto: 5 segundos',
+    );
+    await timer.click();
+    await timer.click();
+    await expect(timer).toHaveAccessibleName('Temporizador de foto: apagado');
+
+    await page.locator('#btnMobileEffectsDock').click();
+    await expect(page.locator('#mobileFxPanel')).toBeVisible();
+    await expect(page.locator('#mobileFxStrip')).toBeHidden();
+    await page.locator('#sldMobile-exposure').fill('30');
+    await expect(page.locator('[data-mobile-preset="bw"]')).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#mobileFxPanel')).toBeHidden();
+  });
+
+  test('a single camera offers no switch button', async ({ page }) => {
+    await openPhoneCamera(page);
+    await expect(page.locator('#btnMobileMirror')).toBeVisible();
+    await expect(page.locator('#btnMobileSwitchCamera')).toHaveCount(0);
+  });
 });

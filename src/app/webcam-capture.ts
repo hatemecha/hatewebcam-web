@@ -29,6 +29,7 @@ import type { Detectors } from '../media/detectors.ts';
 import type { PreviewRenderer } from '../presentation/preview-renderer.ts';
 import type { BufferMode, RenderEngine } from '../media/render-engine.ts';
 import type { WebcamCamera } from './webcam-camera.ts';
+import { isMobileViewport } from './webcam-preferences.ts';
 
 type CaptureKind = 'photo' | 'video';
 
@@ -66,6 +67,7 @@ interface CaptureHost {
   sourceMode: 'camera' | 'video';
   isRunning: boolean;
   mobileFxOpen: boolean;
+  readonly previewMirror: boolean;
   captureStatus: StatusChannel | null;
   detectors: Pick<Detectors, 'selection'>;
   imageSettings: ImageSettings;
@@ -537,20 +539,31 @@ export class WebcamCapture {
     }
   }
 
+  /**
+   * Shows the frame being recorded. It fills the preview like the live view
+   * (cropped on phones) and keeps the front-camera mirror, which the file
+   * itself does not carry.
+   */
   blitProcessedFrameToPreview() {
-    if (
-      !this.host.renderEngine.recordingCanvas ||
-      this.host.renderEngine.recordingCanvas.width === 0 ||
-      this.host.canvas.width === 0
-    )
-      return;
-    this.host.ctx.drawImage(
-      this.host.renderEngine.recordingCanvas,
-      0,
-      0,
-      this.host.canvas.width,
-      this.host.canvas.height,
+    const source = this.host.renderEngine.recordingCanvas;
+    const { canvas, ctx } = this.host;
+    if (!source || source.width === 0 || canvas.width === 0) return;
+    const fit = isMobileViewport() ? Math.max : Math.min;
+    const scale = fit(
+      canvas.width / source.width,
+      canvas.height / source.height,
     );
+    const width = source.width * scale;
+    const height = source.height * scale;
+    ctx.save();
+    if (width < canvas.width || height < canvas.height) {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    if (this.host.previewMirror) ctx.scale(-1, 1);
+    ctx.drawImage(source, -width / 2, -height / 2, width, height);
+    ctx.restore();
   }
 
   private copyFrameToRecordingCanvas() {

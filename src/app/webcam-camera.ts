@@ -23,7 +23,12 @@ import {
 } from './camera-state.ts';
 
 import type { MessageKey } from '../lib/i18n/catalog.ts';
-import { CameraManager } from '../media/camera-manager.ts';
+import { warmFaceMeshAssets } from '../media/face-mesh-loader.ts';
+import {
+  CameraManager,
+  isMobileDevice,
+  type CameraFacing,
+} from '../media/camera-manager.ts';
 import {
   normalizePerformanceMode,
   PERFORMANCE_MODE_PRESETS,
@@ -85,6 +90,8 @@ export class WebcamCamera {
   private stateKey = '';
   private autoPerformanceDowngraded = false;
   private lowFpsSampleCount = 0;
+  private facing: CameraFacing | 'unknown' = 'unknown';
+  private deviceCount = 0;
   preferredDeviceId: string | null = null;
 
   constructor(private readonly host: WebcamCameraHost) {}
@@ -97,6 +104,104 @@ export class WebcamCamera {
 
   getStreamSettings() {
     return this.manager.getStreamSettings();
+  }
+
+  /**
+   * Selfie camera. Desktop webcams rarely report a facing mode, so an unknown
+   * side only counts as front on phones and tablets, where the app asks for
+   * the front camera first.
+   */
+  get isFrontFacing(): boolean {
+    return (
+      this.facing === 'user' || (this.facing === 'unknown' && isMobileDevice())
+    );
+  }
+
+  private updateFacing(requested?: CameraFacing) {
+    const reported = this.manager.getStreamSettings().facingMode;
+    this.facing =
+      reported === 'user' || reported === 'environment'
+        ? reported
+        : (requested ?? 'unknown');
+    this.publishFacing();
+  }
+
+  private publishFacing() {
+    updateCameraSourceState({
+      frontFacing: this.isFrontFacing,
+      canSwitchFacing: isMobileDevice() && this.deviceCount > 1,
+    });
+    this.host.preferences.syncMirrorControls();
+  }
+
+  private scheduleFaceMeshWarmup() {
+    // Leave the first seconds to the camera and the UI.
+    setTimeout(() => {
+      if (this.host.sourceMode !== 'camera' || !this.host.isRunning) return;
+      warmFaceMeshAssets();
+    }, 4000);
+  }
+
+  /** Switch between the front and rear cameras of a phone. */
+  async switchFacing() {
+    if (
+      !this.host.isRunning ||
+      this.host.sourceMode !== 'camera' ||
+      this.host.capture.recording ||
+      this.state === 'starting'
+    )
+      return;
+    const next: CameraFacing = this.isFrontFacing ? 'environment' : 'user';
+    const previousId = this.manager.currentDeviceId;
+    const request = ++this.request;
+    updateCameraSourceState({ selectDisabled: true });
+    this.host.capture.cancelPhotoCountdown(false);
+    this.setCameraState('starting');
+    const options = this.getCameraStartOptions();
+    let ok = await this.manager.start(this.host.videoEl, null, {
+      ...options,
+      facingMode: next,
+    });
+    if (request !== this.request || this.host.sourceMode !== 'camera') return;
+    if (ok) {
+      this.updateFacing(next);
+    } else {
+      // That side is missing or busy: reopen the camera that was working.
+      ok = await this.manager.start(this.host.videoEl, previousId, options);
+      if (request !== this.request || this.host.sourceMode !== 'camera') return;
+      showStatus(
+        this.host.captureStatus,
+        'No se pudo cambiar de cámara',
+        'error',
+      );
+      hideStatusLater(this.host.captureStatus, 2200);
+      if (ok) this.updateFacing();
+    }
+    updateCameraSourceState({ selectDisabled: false });
+    if (!ok) {
+      this.host.isRunning = false;
+      this.host.renderer.cancelRenderLoop();
+      this.setCameraState(
+        classifyCameraError(this.manager.lastError),
+        this.manager.lastError,
+        { focus: true },
+      );
+      this.updatePreviewPlaceholder();
+      updateCameraSourceState({ running: false });
+      this.host.capture.updateCaptureButtons();
+      return;
+    }
+    this.setCameraState('running');
+    this.host.renderer.requestPreviewRefresh(true);
+    this.host.renderer.resetCadence();
+    this.host.renderer.cancelRenderLoop();
+    this.host.renderer.scheduleRenderLoop();
+    const settings = this.manager.getStreamSettings();
+    this.preferredDeviceId = settings.deviceId || this.preferredDeviceId;
+    const cfg = this.host.settingsStore.loadObject(STORAGE_KEY);
+    cfg.deviceId = this.preferredDeviceId || '';
+    this.host.settingsStore.saveJson(STORAGE_KEY, cfg);
+    void this.refreshCameraDevices(this.preferredDeviceId);
   }
 
   setCameraState(
@@ -300,6 +405,7 @@ export class WebcamCamera {
       if (request !== this.request || this.host.sourceMode !== 'camera') return;
       if (ok) {
         this.host.isRunning = true;
+        this.updateFacing();
         this.setCameraState('running');
         this.updatePreviewPlaceholder();
         updateCameraSourceState({ running: true });
@@ -325,6 +431,7 @@ export class WebcamCamera {
           updateCameraSourceState({ deviceId: this.preferredDeviceId });
         }
         void this.refreshCameraDevices(this.preferredDeviceId);
+        this.scheduleFaceMeshWarmup();
       } else {
         const errorState = classifyCameraError(this.manager.lastError);
         this.setCameraState(errorState, this.manager.lastError, {
@@ -361,6 +468,7 @@ export class WebcamCamera {
       if (request !== this.request) return;
       if (!ok)
         throw this.manager.lastError || new Error('camera_switch_failed');
+      this.updateFacing();
       this.setCameraState('running');
       const settings = this.manager.getStreamSettings();
       this.preferredDeviceId = settings.deviceId || this.preferredDeviceId;
@@ -416,6 +524,8 @@ export class WebcamCamera {
   async refreshCameraDevices(preferredId: string | null = null) {
     const devices = await this.manager.enumerateDevices();
     if (this.host.sourceMode !== 'camera') return;
+    this.deviceCount = devices.length;
     this.renderCameraSelectOptions(devices, preferredId);
+    this.publishFacing();
   }
 }

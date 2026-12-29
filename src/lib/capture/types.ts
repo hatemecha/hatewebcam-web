@@ -9,7 +9,12 @@ export interface CaptureBarAdapter {
 export interface MobileHudAdapter extends CaptureBarAdapter {
   toggleEffects(): void;
   closeEffects(): void;
+  /** Front camera preview mirror; captures are not affected. */
   toggleMirror(): void;
+  switchCamera(): void;
+  setImageNumber(key: string, value: number): void;
+  resetImage(): void;
+  setShutterSound(checked: boolean): void;
   toggleDetector(type: DetectorKind, checked: boolean): void;
   pickColor(): void;
   setBlobColor(color: string): void;

@@ -1,4 +1,12 @@
+import { devices } from '@playwright/test';
 import { expect, test } from './fixtures.mjs';
+
+// A phone user agent: the app treats the default camera as the selfie camera.
+const phone = {
+  isMobile: true,
+  hasTouch: true,
+  userAgent: devices['Pixel 7'].userAgent,
+};
 
 const dynamicMasks = () => [];
 
@@ -180,7 +188,7 @@ test.describe('desktop webcam layout coverage', () => {
 });
 
 test.describe('deterministic mobile webcam states', () => {
-  test.use({ viewport: { width: 390, height: 844 }, isMobile: true });
+  test.use({ viewport: { width: 390, height: 844 }, ...phone });
 
   test('camera and effects panel', async ({ page }) => {
     await openRunningCamera(page);
@@ -219,9 +227,10 @@ test.describe('deterministic mobile webcam states', () => {
     await page.locator('#btnDiscardCapture').click();
     await expect(page.locator('#capturePreviewModal')).toBeHidden();
 
-    await page
-      .locator('#selMobileCaptureTimer')
-      .selectOption('5', { force: true });
+    await page.locator('#btnMobileTimer').click();
+    await expect(page.locator('#btnMobileTimer')).toHaveAccessibleName(
+      'Temporizador de foto: 5 segundos',
+    );
     await page.locator('#btnMobileTakePhoto').click();
     await expect(page.locator('#captureCountdown')).toBeVisible();
     await expect(page.locator('body')).toHaveScreenshot(
@@ -230,10 +239,14 @@ test.describe('deterministic mobile webcam states', () => {
     );
     await page.locator('#btnMobileTakePhoto').click();
 
-    await page.locator('#btnMobileMirror').click();
     await expect(page.locator('#btnMobileMirror')).toHaveAttribute(
       'aria-pressed',
       'true',
+    );
+    await page.locator('#btnMobileMirror').click();
+    await expect(page.locator('#btnMobileMirror')).toHaveAttribute(
+      'aria-pressed',
+      'false',
     );
     await expect(page.locator('body')).toHaveScreenshot(
       'webcam-mirror-mobile.png',
@@ -243,7 +256,7 @@ test.describe('deterministic mobile webcam states', () => {
 });
 
 test.describe('mobile webcam layout coverage', () => {
-  test.use({ viewport: { width: 412, height: 915 }, isMobile: true });
+  test.use({ viewport: { width: 412, height: 915 }, ...phone });
 
   test('running at 412x915', async ({ page }) => {
     await openRunningCamera(page);

@@ -67,7 +67,6 @@ export class Detectors {
       const request = ++this.faceRequests[type];
       if (enabled) {
         if (!(await this.prepareFaceMesh(type, request, quiet))) return;
-        this.enableFaceEffect(type);
         if (!quiet && !this.host.capture.recording) {
           hideStatusLater(this.host.captureStatus, 1200);
         }
@@ -119,9 +118,20 @@ export class Detectors {
     }
     this.loading[type] = true;
     this.host.preferences.publishWebcamPanel();
+    const current = () =>
+      request === this.faceRequests[type] && this.enabled[type];
     try {
       await ensureFaceMeshLoaded();
-      return request === this.faceRequests[type] && this.enabled[type];
+      if (!current()) return false;
+      this.enableFaceEffect(type);
+      // Stay busy until the model can analyze frames, so the control shows
+      // progress instead of looking switched on while nothing happens yet.
+      // Init errors surface through the detector chip.
+      const detector = type === 'face' ? this.face : this.blink;
+      const pending =
+        type === 'blink' && this.face ? this.face.initPromise : null;
+      await (pending ?? detector?.initPromise ?? Promise.resolve());
+      return current();
     } catch (error) {
       if (request === this.faceRequests[type]) {
         console.error('No se pudo cargar MediaPipe Face Mesh:', error);

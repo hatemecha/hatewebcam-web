@@ -29,6 +29,8 @@ interface PreviewRenderHost {
   rotation: number;
   flipH: boolean;
   flipV: boolean;
+  /** Mirror the on-screen preview only (front camera). */
+  readonly previewMirror: boolean;
   isRunning: boolean;
   isPageVisible: boolean;
   renderEngine: RenderEngine;
@@ -114,25 +116,22 @@ export class PreviewRenderer {
     return normalized;
   }
 
-  getMobileAutoRotationDegrees(sourceWidth: number, sourceHeight: number) {
-    const shouldAutoRotate = isMobileViewport() && sourceWidth > sourceHeight;
-    return shouldAutoRotate ? 90 : 0;
-  }
-
-  getEffectiveRotationDegrees(sourceWidth: number, sourceHeight: number) {
-    if (this.host.sourceMode === 'camera' && isMobileViewport()) {
-      return this.normalizeRotationDegrees(
-        this.getMobileAutoRotationDegrees(sourceWidth, sourceHeight),
-      );
-    }
+  // Browsers deliver camera frames upright for the current screen
+  // orientation, so a landscape frame on a narrow screen is cropped to fill
+  // it, never rotated.
+  getEffectiveRotationDegrees() {
     return this.normalizeRotationDegrees(this.host.rotation);
   }
 
+  /** Horizontal flip for a buffer: captures never carry the preview mirror. */
+  getFrameFlipH(mode: BufferMode) {
+    return mode === 'preview'
+      ? this.host.flipH !== this.host.previewMirror
+      : this.host.flipH;
+  }
+
   getEffectiveFrameDimensions(sourceWidth: number, sourceHeight: number) {
-    const effectiveRotation = this.getEffectiveRotationDegrees(
-      sourceWidth,
-      sourceHeight,
-    );
+    const effectiveRotation = this.getEffectiveRotationDegrees();
     const rotated = effectiveRotation === 90 || effectiveRotation === 270;
     return {
       width: rotated ? sourceHeight : sourceWidth,
@@ -187,15 +186,16 @@ export class PreviewRenderer {
 
   getDesiredPreviewCanvasMetrics(sourceWidth: number, sourceHeight: number) {
     if (isMobileViewport()) {
+      // The canvas box (not the wrapper) is what the person sees: on phones
+      // it stops above the capture dock.
+      const box = this.host.canvas.clientWidth
+        ? this.host.canvas
+        : this.host.previewWrapper;
       const wrapperWidth = Math.round(
-        (this.host.previewWrapper && this.host.previewWrapper.clientWidth) ||
-          window.innerWidth ||
-          sourceWidth,
+        box?.clientWidth || window.innerWidth || sourceWidth,
       );
       const wrapperHeight = Math.round(
-        (this.host.previewWrapper && this.host.previewWrapper.clientHeight) ||
-          window.innerHeight ||
-          sourceHeight,
+        box?.clientHeight || window.innerHeight || sourceHeight,
       );
       return {
         width: Math.max(PREVIEW_MIN_WIDTH, wrapperWidth),
@@ -527,11 +527,8 @@ export class PreviewRenderer {
       canvasHeight: targetCanvas.height,
       sourceWidth,
       sourceHeight,
-      effectiveRotation: this.getEffectiveRotationDegrees(
-        sourceWidth,
-        sourceHeight,
-      ),
-      flipH: this.host.flipH,
+      effectiveRotation: this.getEffectiveRotationDegrees(),
+      flipH: this.getFrameFlipH(mode),
       flipV: this.host.flipV,
       useCover: mode === 'preview' && isMobileViewport(),
     });
@@ -716,9 +713,13 @@ export class PreviewRenderer {
     }
 
     if (this.host.detectors.face) {
-      this.host.detectors.face.flipH = this.host.flipH;
+      this.host.detectors.face.flipH = this.getFrameFlipH(mode);
       this.host.detectors.face.flipV = this.host.flipV;
       this.host.detectors.face.rotationDeg = frameRotation;
+      this.host.detectors.face.frameMetrics = this.getVideoDrawMetrics(
+        targetCanvas,
+        mode,
+      );
     }
 
     if (this.host.detectors.blob && this.host.detectors.blink) {
@@ -782,9 +783,13 @@ export class PreviewRenderer {
     }
 
     if (this.host.detectors.face) {
-      this.host.detectors.face.flipH = this.host.flipH;
+      this.host.detectors.face.flipH = this.getFrameFlipH(mode);
       this.host.detectors.face.flipV = this.host.flipV;
       this.host.detectors.face.rotationDeg = frameRotation;
+      this.host.detectors.face.frameMetrics = this.getVideoDrawMetrics(
+        targetCanvas,
+        mode,
+      );
     }
 
     if (this.host.detectors.blob && this.host.detectors.blink) {

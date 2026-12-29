@@ -11,6 +11,15 @@
 - Íconos de línea fina (Lucide) en lugar de Font Awesome, alineados a una caja fija; chips de estado de detectores como ícono + color (buscando, activo, detectado, error); títulos de sección, modos y detectores con ícono; "Eliminar todos los perfiles" pasa a enlace discreto; ritmo de espaciado unificado.
 - Cargadores de puntos (dot-matrix) en lugar del spinner; control segmentado común; los chips de detectores solo aparecen cuando hay uno activo.
 - Móvil: wordmark legible y herramientas del editor con su nombre.
+- Cámara en el teléfono rehecha:
+  - La cámara frontal se ve como un espejo; la foto y el video guardados salen sin espejar. El botón Espejo lo apaga y la preferencia se recuerda.
+  - Botones Cambiar (frontal/trasera, si hay más de una cámara), Espejo y Demora (0/5/10 s) sobre la imagen.
+  - Estilos y detectores (Caras, Pestañeos, Color) a un toque, sin desplazar ni abrir paneles. Las opciones de cada detector aparecen al activarlo.
+  - Panel Ajustes compacto con Imagen, color del recuadro y sonido.
+  - Diseño propio en horizontal, con el obturador a la derecha.
+- Corregido: en pantallas de hasta 900 px la imagen horizontal se giraba 90°; ahora se recorta para llenar la vista. Los recuadros de caras siguen a la cara con ese recorte y con el espejo.
+- Detectores más rápidos: el modelo de caras se reutiliza al apagarlo y volver a encenderlo (unos 100 ms en vez de más de un segundo). El ritmo de análisis se adapta al teléfono para no trabar la vista previa. Con Wi-Fi los archivos del modelo se descargan antes de usarlos.
+- "Cargando…" visible en el detector hasta que el modelo está listo.
 
 ## 0.1.0-rc.1
 

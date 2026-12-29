@@ -156,6 +156,8 @@ interface PreferencesHost {
   flipH: boolean;
   flipV: boolean;
   rotation: number;
+  mirrorPreview: boolean;
+  readonly previewMirror: boolean;
   isRunning: boolean;
   mobileFxOpen: boolean;
 }
@@ -615,6 +617,8 @@ export class WebcamPreferences {
       performanceMode: this.host.imageSettings.performanceMode,
       qualityEnhancer: this.host.imageSettings.qualityEnhancer,
       qualityEnhancerStrength: this.host.imageSettings.qualityEnhancerStrength,
+      captureTimerSeconds: this.host.imageSettings.captureTimerSeconds,
+      shutterSound: this.host.imageSettings.shutterSound,
     };
     this.mobileActivePreset = null;
     this.updateImageControlsUI();
@@ -766,12 +770,25 @@ export class WebcamPreferences {
   }
 
   syncMirrorControls() {
-    updateCameraSourceState({ mirrored: !!this.host.flipH });
+    updateCameraSourceState({
+      mirrored: !!this.host.flipH,
+      previewMirrored: this.host.previewMirror,
+    });
     this.publishWebcamPanel();
   }
 
   toggleMirrorQuick() {
     this.host.camera.setTransform({ flipH: !this.host.flipH });
+  }
+
+  /** Front camera only: mirror the preview without touching captures. */
+  toggleMirrorPreview() {
+    this.host.mirrorPreview = !this.host.mirrorPreview;
+    const cfg = this.loadConfig();
+    cfg.mirrorPreview = this.host.mirrorPreview;
+    this.saveConfig(cfg);
+    this.syncMirrorControls();
+    this.host.renderer.requestPreviewRefresh();
   }
 
   async resetWebcamConfiguration() {
@@ -802,6 +819,7 @@ export class WebcamPreferences {
     this.host.flipH = false;
     this.host.flipV = false;
     this.host.rotation = 0;
+    this.host.mirrorPreview = true;
     this.host.quickDetectorSettings = { ...DEFAULT_QUICK_DETECTOR_SETTINGS };
     this.syncMirrorControls();
 
@@ -824,6 +842,7 @@ export class WebcamPreferences {
     cfg.flipH = false;
     cfg.flipV = false;
     cfg.rotation = 0;
+    cfg.mirrorPreview = true;
     cfg.imageSettings = { ...this.host.imageSettings };
     cfg.quickDetectorSettings = { ...this.host.quickDetectorSettings };
     cfg.activeDetectors = { blob: false, face: false, blink: false };

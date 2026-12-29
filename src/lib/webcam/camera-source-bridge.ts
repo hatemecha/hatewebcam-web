@@ -15,6 +15,12 @@ export interface CameraSourceState {
   selectDisabled: boolean;
   performanceMode: PerformanceMode;
   mirrored: boolean;
+  /** The running camera faces the user (selfie camera). */
+  frontFacing: boolean;
+  /** A phone with another camera to switch to. */
+  canSwitchFacing: boolean;
+  /** The preview of a front camera is shown as a mirror. */
+  previewMirrored: boolean;
 }
 
 type CameraDeviceInput = Partial<Pick<MediaDeviceInfo, 'deviceId' | 'label'>>;
@@ -31,6 +37,9 @@ const initialState: CameraSourceState = {
   selectDisabled: true,
   performanceMode: 'normal',
   mirrored: false,
+  frontFacing: false,
+  canSwitchFacing: false,
+  previewMirrored: false,
 };
 
 let state = cloneState(initialState);

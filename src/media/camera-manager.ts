@@ -1,8 +1,22 @@
+export type CameraFacing = 'user' | 'environment';
+
 export interface CameraStartOptions {
   width?: number;
   height?: number;
   fps?: number;
+  /** Ask for a specific side when no device id is given. */
+  facingMode?: CameraFacing;
   onPermissionGranted?: () => void;
+}
+
+/**
+ * Phones and tablets, including iPadOS, which reports a desktop user agent.
+ */
+export function isMobileDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
+  return /Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1;
 }
 
 export class CameraManager {
@@ -67,8 +81,10 @@ export class CameraManager {
       );
     } catch (e) {
       if (request !== this.request) return false;
-      // Fallback: if selected device fails, retry with default camera.
-      if (deviceId) {
+      // Fallback: if the selected device fails, retry with the default camera.
+      // A failed facing request is reported as is so the caller can keep the
+      // current camera.
+      if (deviceId && !opts.facingMode) {
         try {
           return await this.startWithConstraints(
             videoElement,
@@ -115,9 +131,7 @@ export class CameraManager {
     deviceId: string | null = null,
     opts: CameraStartOptions = {},
   ) {
-    const ua =
-      typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
-    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+    const isMobile = isMobileDevice();
     const memory =
       typeof navigator !== 'undefined' && 'deviceMemory' in navigator
         ? navigator.deviceMemory
@@ -152,6 +166,8 @@ export class CameraManager {
 
     if (deviceId) {
       video.deviceId = { exact: deviceId };
+    } else if (opts.facingMode) {
+      video.facingMode = { exact: opts.facingMode };
     } else if (isMobile) {
       video.facingMode = { ideal: 'user' };
     }

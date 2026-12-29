@@ -81,3 +81,74 @@ export function ensureFaceMeshLoaded(): Promise<void> {
   });
   return loading;
 }
+
+// Smallest module that uses a v128 instruction; the vendor picks its SIMD
+// build with the same kind of check.
+const SIMD_PROBE = new Uint8Array([
+  0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8,
+  0, 65, 0, 253, 15, 253, 98, 11,
+]);
+
+interface NetworkInformationLike {
+  saveData?: boolean;
+  type?: string;
+}
+
+/**
+ * Prefetching ~10 MB is only fair on a link the browser reports as Wi-Fi or
+ * cable (Chrome on Android does); unknown links download on demand.
+ */
+export function canWarmFaceMesh(
+  connection: NetworkInformationLike | undefined,
+): boolean {
+  if (!connection || connection.saveData) return false;
+  return connection.type === 'wifi' || connection.type === 'ethernet';
+}
+
+let warmed = false;
+
+function supportsSimd(): boolean {
+  try {
+    return WebAssembly.validate(SIMD_PROBE);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Pull the Face Mesh files into the HTTP cache in the background, so turning
+ * on Caras or Pestañeos later only pays the WASM compile.
+ */
+export function warmFaceMeshAssets(): void {
+  if (warmed || isFaceMeshLoaded()) return;
+  const connection = (
+    navigator as Navigator & { connection?: NetworkInformationLike }
+  ).connection;
+  if (!canWarmFaceMesh(connection)) return;
+  warmed = true;
+  const wasm = supportsSimd()
+    ? 'face_mesh_solution_simd_wasm_bin'
+    : 'face_mesh_solution_wasm_bin';
+  const files = [
+    'face_mesh.js',
+    'face_mesh.binarypb',
+    'face_mesh_solution_packed_assets_loader.js',
+    'face_mesh_solution_packed_assets.data',
+    `${wasm}.js`,
+    `${wasm}.wasm`,
+  ];
+  const base = new URL(`${MEDIAPIPE_FACE_MESH_BASE_URL}/`, document.baseURI);
+  void (async () => {
+    for (const file of files) {
+      try {
+        const response = await fetch(new URL(file, base), {
+          priority: 'low',
+        } as RequestInit);
+        await response.arrayBuffer();
+      } catch {
+        // A failed prefetch only means the real load downloads it later.
+        return;
+      }
+    }
+  })();
+}
