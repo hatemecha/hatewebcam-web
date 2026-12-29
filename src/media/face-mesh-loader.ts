@@ -115,6 +115,99 @@ function supportsSimd(): boolean {
   }
 }
 
+// Decoded sizes, only used to turn received bytes into a percentage.
+const ASSET_BYTES: Readonly<Record<string, number>> = {
+  'face_mesh.js': 65_000,
+  'face_mesh.binarypb': 1_000,
+  'face_mesh_solution_packed_assets_loader.js': 9_000,
+  'face_mesh_solution_packed_assets.data': 3_986_256,
+  'face_mesh_solution_simd_wasm_bin.js': 330_166,
+  'face_mesh_solution_simd_wasm_bin.wasm': 6_161_697,
+  'face_mesh_solution_wasm_bin.js': 330_161,
+  'face_mesh_solution_wasm_bin.wasm': 6_084_312,
+};
+
+function meshAssetFiles(): string[] {
+  const wasm = supportsSimd()
+    ? 'face_mesh_solution_simd_wasm_bin'
+    : 'face_mesh_solution_wasm_bin';
+  return [
+    'face_mesh.js',
+    'face_mesh.binarypb',
+    'face_mesh_solution_packed_assets_loader.js',
+    'face_mesh_solution_packed_assets.data',
+    `${wasm}.js`,
+    `${wasm}.wasm`,
+  ];
+}
+
+/** No bytes for this long means the link is dead, not slow. */
+export const MESH_DOWNLOAD_STALL_MS = 25_000;
+
+/**
+ * Download the Face Mesh files into the HTTP cache, reporting 0..1 progress.
+ * A phone on mobile data takes a while; this makes the wait visible, and
+ * gives up when the connection stalls instead of waiting forever.
+ */
+export async function fetchFaceMeshAssets(
+  onProgress?: (fraction: number) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const files = meshAssetFiles();
+  const total = files.reduce((sum, file) => sum + (ASSET_BYTES[file] ?? 0), 0);
+  const base = new URL(`${MEDIAPIPE_FACE_MESH_BASE_URL}/`, document.baseURI);
+  const link = new AbortController();
+  const forward = () => link.abort(signal?.reason);
+  signal?.addEventListener('abort', forward, { once: true });
+  let received = 0;
+  let stalled = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const watch = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      stalled = true;
+      link.abort();
+    }, MESH_DOWNLOAD_STALL_MS);
+  };
+  const count = (bytes: number) => {
+    received += bytes;
+    watch();
+    onProgress?.(Math.min(1, received / total));
+  };
+  watch();
+  try {
+    signal?.throwIfAborted();
+    await Promise.all(
+      files.map(async (file) => {
+        const response = await fetch(new URL(file, base), {
+          signal: link.signal,
+        });
+        if (!response.ok) throw new Error(`face_mesh_http_${response.status}`);
+        const reader = response.body?.getReader();
+        if (!reader) {
+          count((await response.arrayBuffer()).byteLength);
+          return;
+        }
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          count(value.byteLength);
+        }
+      }),
+    );
+    onProgress?.(1);
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new Error(
+      stalled ? 'face_mesh_stalled' : 'face_mesh_download_failed',
+      { cause: error },
+    );
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', forward);
+  }
+}
+
 /**
  * Pull the Face Mesh files into the HTTP cache in the background, so turning
  * on Caras or Pestañeos later only pays the WASM compile.
@@ -126,29 +219,6 @@ export function warmFaceMeshAssets(): void {
   ).connection;
   if (!canWarmFaceMesh(connection)) return;
   warmed = true;
-  const wasm = supportsSimd()
-    ? 'face_mesh_solution_simd_wasm_bin'
-    : 'face_mesh_solution_wasm_bin';
-  const files = [
-    'face_mesh.js',
-    'face_mesh.binarypb',
-    'face_mesh_solution_packed_assets_loader.js',
-    'face_mesh_solution_packed_assets.data',
-    `${wasm}.js`,
-    `${wasm}.wasm`,
-  ];
-  const base = new URL(`${MEDIAPIPE_FACE_MESH_BASE_URL}/`, document.baseURI);
-  void (async () => {
-    for (const file of files) {
-      try {
-        const response = await fetch(new URL(file, base), {
-          priority: 'low',
-        } as RequestInit);
-        await response.arrayBuffer();
-      } catch {
-        // A failed prefetch only means the real load downloads it later.
-        return;
-      }
-    }
-  })();
+  // A failed prefetch only means the real load downloads it later.
+  void fetchFaceMeshAssets().catch(() => {});
 }

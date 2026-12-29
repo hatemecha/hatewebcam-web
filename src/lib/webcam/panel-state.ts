@@ -43,6 +43,9 @@ export interface WebcamPanelState {
     blink: boolean;
     faceBusy: boolean;
     blinkBusy: boolean;
+    /** 0..1 while the model downloads. */
+    faceProgress: number;
+    blinkProgress: number;
   };
   detectorOptions: { [K in DetectorKind]: DetectorOptions[K] | null };
   showBlobExtras: boolean;
@@ -107,6 +110,8 @@ const initialState: WebcamPanelState = {
     blink: false,
     faceBusy: false,
     blinkBusy: false,
+    faceProgress: 0,
+    blinkProgress: 0,
   },
   showBlobExtras: false,
   detectorOptions: { blob: null, face: null, blink: null },

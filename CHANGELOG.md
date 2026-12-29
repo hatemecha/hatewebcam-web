@@ -12,14 +12,14 @@
 - Cargadores de puntos (dot-matrix) en lugar del spinner; control segmentado común; los chips de detectores solo aparecen cuando hay uno activo.
 - Móvil: wordmark legible y herramientas del editor con su nombre.
 - Cámara en el teléfono rehecha:
-  - La cámara frontal se ve como un espejo; la foto y el video guardados salen sin espejar. El botón Espejo lo apaga y la preferencia se recuerda.
-  - Botones Cambiar (frontal/trasera, si hay más de una cámara), Espejo y Demora (0/5/10 s) sobre la imagen.
-  - Estilos y detectores (Caras, Pestañeos, Color) a un toque, sin desplazar ni abrir paneles. Las opciones de cada detector aparecen al activarlo.
+  - La cámara se ve tal cual; el botón Espejo (opcional, recordado) la muestra como un espejo en la vista previa. La foto y el video guardados nunca salen espejados.
+  - Columna de herramientas sobre la imagen: Cambiar (si hay más de una cámara), Espejo, Demora (0/5/10 s) y, separados, los detectores Caras, Ojos y Color. Abajo, los cuatro estilos con su color.
+  - Todo a un toque, sin desplazar ni abrir paneles. Las opciones de cada detector aparecen al activarlo.
   - Panel Ajustes compacto con Imagen, color del recuadro y sonido.
   - Diseño propio en horizontal, con el obturador a la derecha.
 - Corregido: en pantallas de hasta 900 px la imagen horizontal se giraba 90°; ahora se recorta para llenar la vista. Los recuadros de caras siguen a la cara con ese recorte y con el espejo.
 - Detectores más rápidos: el modelo de caras se reutiliza al apagarlo y volver a encenderlo (unos 100 ms en vez de más de un segundo). El ritmo de análisis se adapta al teléfono para no trabar la vista previa. Con Wi-Fi los archivos del modelo se descargan antes de usarlos.
-- "Cargando…" visible en el detector hasta que el modelo está listo.
+- La carga de Caras y Ojos muestra el porcentaje de descarga y se puede cancelar tocando de nuevo. Si no llegan datos por 25 s o el modelo no arranca en 40 s, falla con un aviso visible y el botón vuelve a quedar disponible (antes podía quedarse en "Cargando…" sin fin).
 
 ## 0.1.0-rc.1
 

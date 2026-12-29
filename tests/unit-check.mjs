@@ -32,7 +32,10 @@ import {
   disposeIdleFaceMesh,
   releaseFaceMesh,
 } from '../src/media/effects/face-mesh-client.ts';
-import { canWarmFaceMesh } from '../src/media/face-mesh-loader.ts';
+import {
+  canWarmFaceMesh,
+  fetchFaceMeshAssets,
+} from '../src/media/face-mesh-loader.ts';
 import {
   classifyCameraError,
   getCameraStatePresentation,
@@ -227,14 +230,15 @@ function checkWebcamSettingsMigrateOnce() {
     exposure: 12,
   });
   assert.equal(migrated.effectSettings.blob.targetColor, '#112233');
-  assert.equal(writes, 4);
+  assert.equal(migrated.mirrorPreview, false, 'the phone mirror is opt-in');
+  assert.equal(writes, 5);
 
   saved.flipH = true;
   saved.imageSettings.previewQuality = 'high';
   const restarted = loadWebcamSettings(store);
   assert.equal(restarted.flipH, true);
   assert.equal(restarted.imageSettings.previewQuality, 'high');
-  assert.equal(writes, 4);
+  assert.equal(writes, 5);
 }
 
 async function checkCameraStreamCleanup() {
@@ -3961,6 +3965,50 @@ function checkAdaptiveInferenceInterval() {
   );
 }
 
+async function checkFaceMeshDownloadReportsProgressAndFailsLoudly() {
+  const restoreDocument = mockGlobal('document', {
+    baseURI: 'http://localhost/',
+  });
+  const stream = (size) =>
+    new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(size));
+        controller.close();
+      },
+    });
+  const restoreFetch = mockGlobal('fetch', async () => ({
+    ok: true,
+    body: stream(2_000_000),
+  }));
+  try {
+    const seen = [];
+    await fetchFaceMeshAssets((fraction) => seen.push(fraction));
+    assert.ok(seen.length > 1, 'progress is reported while downloading');
+    assert.equal(seen.at(-1), 1, 'progress ends complete');
+    assert.ok(
+      seen.every((value, index) => index === 0 || value >= seen[index - 1]),
+      'progress never goes backwards',
+    );
+
+    mockGlobal('fetch', async () => ({ ok: false, status: 404 }));
+    await assert.rejects(
+      fetchFaceMeshAssets(),
+      /face_mesh_download_failed/,
+      'a missing file is an error, not an endless wait',
+    );
+
+    const controller = new AbortController();
+    controller.abort();
+    await assert.rejects(
+      fetchFaceMeshAssets(undefined, controller.signal),
+      'a cancelled download stops at once',
+    );
+  } finally {
+    restoreFetch();
+    restoreDocument();
+  }
+}
+
 function checkFaceMeshWarmupOnlyOnUnmeteredLinks() {
   assert.equal(canWarmFaceMesh(undefined), false);
   assert.equal(canWarmFaceMesh({ type: 'wifi' }), true);
@@ -3976,4 +4024,5 @@ checkFaceBoxFollowsCroppedPreview();
 await checkFaceMeshPoolReusesAndCloses();
 checkAdaptiveInferenceInterval();
 checkFaceMeshWarmupOnlyOnUnmeteredLinks();
+await checkFaceMeshDownloadReportsProgressAndFailsLoudly();
 console.log('Unit check passed.');

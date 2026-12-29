@@ -510,29 +510,67 @@ test.describe('phone camera', () => {
       return r > b ? 'red' : 'blue';
     });
 
-  test('the selfie preview is a mirror and captures are not', async ({
+  test('the selfie preview shows the camera as is until the mirror is turned on', async ({
     page,
   }) => {
     await installSplitCamera(page);
     await openPhoneCamera(page);
     const mirror = page.locator('#btnMobileMirror');
+    await expect(mirror).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(() => leftEdgeColor(page, '#previewCanvas')).toBe('red');
+
+    await mirror.click();
     await expect(mirror).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(() => leftEdgeColor(page, '#previewCanvas')).toBe('blue');
 
+    // The mirror is a preview aid: the saved photo is never flipped.
     await page.locator('#btnMobileTakePhoto').click();
     await expect(page.locator('#capturePreviewImage')).toBeVisible();
     expect(await leftEdgeColor(page, '#capturePreviewImage')).toBe('red');
     await page.locator('#btnDiscardCapture').click();
 
-    await mirror.click();
-    await expect(mirror).toHaveAttribute('aria-pressed', 'false');
-    await expect.poll(() => leftEdgeColor(page, '#previewCanvas')).toBe('red');
     await page.reload();
     await expect(page.locator('#btnMobileTakePhoto')).toBeEnabled();
     await expect(page.locator('#btnMobileMirror')).toHaveAttribute(
       'aria-pressed',
+      'true',
+    );
+  });
+
+  test('an old stored mirror choice is reset once', async ({ page }) => {
+    await page.addInitScript(() => {
+      if (localStorage.getItem('hatewebcam_config')) return;
+      localStorage.setItem(
+        'hatewebcam_config',
+        JSON.stringify({
+          forceMirrorDefaultV3: true,
+          forceMirrorDefaultV4: true,
+          mirrorPreview: true,
+        }),
+      );
+    });
+    await openPhoneCamera(page);
+    await expect(page.locator('#btnMobileMirror')).toHaveAttribute(
+      'aria-pressed',
       'false',
     );
+  });
+
+  test('a stalled face model download fails visibly and can be retried', async ({
+    page,
+  }) => {
+    await page.route('**/face_mesh_solution_packed_assets.data', (route) =>
+      route.abort('failed'),
+    );
+    await openPhoneCamera(page);
+    const faces = page.locator('#btnMobileFaceToggle');
+    await faces.click();
+    await expect(page.locator('#mobileToast')).toContainText(
+      'No se pudo cargar el detector de caras',
+    );
+    await expect(faces).toHaveAttribute('aria-pressed', 'false');
+    await expect(faces).toHaveAttribute('aria-busy', 'false');
+    await expect(faces).toBeEnabled();
   });
 
   test('a landscape camera fills the portrait preview without turning', async ({

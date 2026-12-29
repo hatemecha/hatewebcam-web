@@ -52,7 +52,7 @@ export class WebcamApplication {
   flipV = false;
   rotation = 0;
   /** User preference: show the front camera as a mirror. Captures stay unmirrored. */
-  mirrorPreview = true;
+  mirrorPreview = false;
   isRunning = false;
   isPageVisible = document.visibilityState !== 'hidden';
   mobileFxOpen = false;

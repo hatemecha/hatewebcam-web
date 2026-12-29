@@ -124,6 +124,8 @@ export interface PooledFaceMesh {
 // turning a detector off and on again is instant; it is closed after a while
 // to give the memory back.
 const IDLE_CLOSE_MS = 90_000;
+/** A graph that has not come up by now is stuck, not slow. */
+export const MESH_INIT_TIMEOUT_MS = 40_000;
 let idleMesh: {
   entry: PooledFaceMesh;
   timer: ReturnType<typeof setTimeout>;
@@ -141,6 +143,18 @@ function closeQuietly(mesh: FaceMesh<FaceSource>) {
   }
 }
 
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  message: string,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 export function acquireFaceMesh(): PooledFaceMesh {
   if (idleMesh) {
     clearTimeout(idleMesh.timer);
@@ -151,7 +165,11 @@ export function acquireFaceMesh(): PooledFaceMesh {
   const mesh = createFaceMesh();
   mesh.setOptions({ ...FACE_MESH_SETTINGS });
   const entry: PooledFaceMesh = { mesh, ready: Promise.resolve() };
-  entry.ready = mesh.initialize().catch((error: unknown) => {
+  entry.ready = withTimeout(
+    mesh.initialize(),
+    MESH_INIT_TIMEOUT_MS,
+    'face_mesh_init_timeout',
+  ).catch((error: unknown) => {
     failedMeshes.add(entry);
     throw error;
   });

@@ -220,6 +220,8 @@ export class WebcamPreferences {
         blink: this.host.detectors.selection.blink,
         faceBusy: this.host.detectors.busy.face,
         blinkBusy: this.host.detectors.busy.blink,
+        faceProgress: this.host.detectors.progress.face,
+        blinkProgress: this.host.detectors.progress.blink,
       },
       detectorOptions: {
         blob: blobConfig
@@ -819,7 +821,7 @@ export class WebcamPreferences {
     this.host.flipH = false;
     this.host.flipV = false;
     this.host.rotation = 0;
-    this.host.mirrorPreview = true;
+    this.host.mirrorPreview = false;
     this.host.quickDetectorSettings = { ...DEFAULT_QUICK_DETECTOR_SETTINGS };
     this.syncMirrorControls();
 
@@ -842,7 +844,7 @@ export class WebcamPreferences {
     cfg.flipH = false;
     cfg.flipV = false;
     cfg.rotation = 0;
-    cfg.mirrorPreview = true;
+    cfg.mirrorPreview = false;
     cfg.imageSettings = { ...this.host.imageSettings };
     cfg.quickDetectorSettings = { ...this.host.quickDetectorSettings };
     cfg.activeDetectors = { blob: false, face: false, blink: false };

@@ -241,12 +241,12 @@ test.describe('deterministic mobile webcam states', () => {
 
     await expect(page.locator('#btnMobileMirror')).toHaveAttribute(
       'aria-pressed',
-      'true',
+      'false',
     );
     await page.locator('#btnMobileMirror').click();
     await expect(page.locator('#btnMobileMirror')).toHaveAttribute(
       'aria-pressed',
-      'false',
+      'true',
     );
     await expect(page.locator('body')).toHaveScreenshot(
       'webcam-mirror-mobile.png',

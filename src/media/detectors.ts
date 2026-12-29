@@ -11,7 +11,10 @@ import {
   STORAGE_KEY,
   type DEFAULT_QUICK_DETECTOR_SETTINGS,
 } from '../domain/constants.ts';
-import { ensureFaceMeshLoaded } from './face-mesh-loader.ts';
+import {
+  ensureFaceMeshLoaded,
+  fetchFaceMeshAssets,
+} from './face-mesh-loader.ts';
 import { hideStatusLater, showStatus } from '../presentation/feedback.ts';
 import type { SettingsStore } from '../app/settings-store.ts';
 
@@ -43,6 +46,8 @@ export class Detectors {
   private faceRequests = { face: 0, blink: 0 };
   private enabled = { blob: false, face: false, blink: false };
   private loading = { face: false, blink: false };
+  private loadProgress = { face: 0, blink: 0 };
+  private downloads: Partial<Record<MeshDetector, AbortController>> = {};
   private lastInfoUpdate = 0;
 
   constructor(private readonly host: DetectorHost) {}
@@ -53,6 +58,11 @@ export class Detectors {
 
   get busy(): Readonly<Record<MeshDetector, boolean>> {
     return this.loading;
+  }
+
+  /** 0..1 while the model downloads; 1 once it only has to start. */
+  get progress(): Readonly<Record<MeshDetector, number>> {
+    return this.loadProgress;
   }
 
   async setEnabled(
@@ -71,8 +81,11 @@ export class Detectors {
           hideStatusLater(this.host.captureStatus, 1200);
         }
       } else {
+        this.downloads[type]?.abort();
         this.remove(type);
         this.loading[type] = false;
+        this.loadProgress[type] = 0;
+        this.host.preferences.publishWebcamPanel();
       }
       this.blink?.setLandmarkSource(this.face);
     }
@@ -117,10 +130,23 @@ export class Detectors {
       );
     }
     this.loading[type] = true;
+    this.loadProgress[type] = 0;
     this.host.preferences.publishWebcamPanel();
     const current = () =>
       request === this.faceRequests[type] && this.enabled[type];
+    const download = new AbortController();
+    this.downloads[type]?.abort();
+    this.downloads[type] = download;
     try {
+      let shown = 0;
+      await fetchFaceMeshAssets((fraction) => {
+        const percent = Math.floor(fraction * 100);
+        if (percent === shown || !current()) return;
+        shown = percent;
+        this.loadProgress[type] = fraction;
+        this.host.preferences.publishWebcamPanel();
+      }, download.signal);
+      if (!current()) return false;
       await ensureFaceMeshLoaded();
       if (!current()) return false;
       this.enableFaceEffect(type);
@@ -131,9 +157,12 @@ export class Detectors {
       const pending =
         type === 'blink' && this.face ? this.face.initPromise : null;
       await (pending ?? detector?.initPromise ?? Promise.resolve());
-      return current();
+      if (!current()) return false;
+      const failure = (pending ? this.face : detector)?.initError;
+      if (failure) throw failure;
+      return true;
     } catch (error) {
-      if (request === this.faceRequests[type]) {
+      if (request === this.faceRequests[type] && !download.signal.aborted) {
         console.error('No se pudo cargar MediaPipe Face Mesh:', error);
         if (!quiet) {
           showStatus(
@@ -143,13 +172,17 @@ export class Detectors {
               : 'No se pudo cargar el detector de pestañeos',
             'error',
           );
+          hideStatusLater(this.host.captureStatus, 6000);
         }
         this.enabled[type] = false;
+        this.remove(type);
       }
       return false;
     } finally {
+      if (this.downloads[type] === download) delete this.downloads[type];
       if (request === this.faceRequests[type]) {
         this.loading[type] = false;
+        this.loadProgress[type] = 0;
         this.host.preferences.publishWebcamPanel();
       }
     }
@@ -276,6 +309,10 @@ export class Detectors {
     this.faceRequests.blink += 1;
     this.loading.face = false;
     this.loading.blink = false;
+    for (const type of ['face', 'blink'] as const) {
+      this.downloads[type]?.abort();
+      this.loadProgress[type] = 0;
+    }
     for (const type of kinds) {
       this.enabled[type] = false;
       this.remove(type);

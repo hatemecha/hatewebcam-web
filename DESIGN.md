@@ -90,10 +90,10 @@ Self-hosted from `vendor/fonts/` (SIL OFL): **Archivo Variable** (language) and 
 - **Video editor:** preview, splitter, inspector (`clamp(300px, 25vw, 400px)`), timeline docked below.
 - **Rhythm:** groups are separated by 24px and a hairline; controls inside a group by 8–12px. Nothing sits flush against the control above it. File details, button pairs and color palettes always get their own gap.
 - **Mobile (≤900px):** the desktop control panel is hidden and the camera uses its own HUD (`src/lib/capture/MobileHud.svelte`, CSS block "Mobile camera (≤900px)" at the end of `index.css`). Every tool shows its name next to its icon, and touch targets are at least 40px.
-  - **Preview:** fills the space above the dock with a cover crop. Frames are never auto-rotated. The front camera preview is mirrored; captures are not.
-  - **Rail (top right):** Cambiar (only with more than one camera), Espejo, Demora. On short screens it lays out as a row.
-  - **Effects strip:** looks on one row and detectors on the next, both full width with flex-sized chips. Never scroll sideways to find a tool. Below 375px the icons and swatches drop out and the labels stay.
-  - **Context rows:** appear above the strip only while their detector is on: face style, then blob color.
+  - **Preview:** fills the space above the dock with a cover crop. Frames are never auto-rotated. The preview shows the camera as is; Espejo (off by default) mirrors only the preview, captures are never flipped.
+  - **Tool rail (right):** two groups of equal 64×54 icon-over-label buttons. Camera tools (Cambiar when there is more than one camera, Espejo, Demora), then detectors (Caras, Ojos, Color). A detector downloading its model shows a percentage; tapping again cancels. On short screens the rail becomes a row.
+  - **Looks (bottom of the picture):** four equal columns, a two-tone dot over its name; the active one has a white ring. A dark gradient keeps them readable on any image.
+  - **Context rows:** appear above the looks only while their detector is on (face style, then blob color) and leave the rail column free. Errors show as a toast in the same place.
   - **Dock:** Ajustes, the round paper shutter and record, each with a label. Ajustes opens a compact sheet with image sliders, face color and label, and shutter sound.
   - **Landscape (≤520px tall):** the dock moves to the right edge, the strip becomes one row and the sheet docks to the right.
 

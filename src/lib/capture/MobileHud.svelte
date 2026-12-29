@@ -1,5 +1,10 @@
 <script lang="ts">
   import { m } from '../i18n/text.svelte.ts';
+  import { t } from '../i18n/text.svelte';
+  import {
+    captureStatusChannel,
+    type StatusMessage,
+  } from '../../presentation/status-channel.ts';
   import { onMount } from 'svelte';
   import {
     FACE_LABEL_MODE_OPTIONS,
@@ -32,6 +37,7 @@
     id: string;
     icon: string;
     label: MessageKey;
+    short?: MessageKey;
   }> = [
     {
       kind: 'face',
@@ -44,6 +50,7 @@
       id: 'btnMobileBlinkToggle',
       icon: 'fa-eye',
       label: 'Pestañeos',
+      short: 'Ojos',
     },
     {
       kind: 'blob',
@@ -81,6 +88,26 @@
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
+  });
+
+  // The status bar of the desktop capture bar is hidden on phones, so errors
+  // get their own short-lived message above the effects.
+  let toast = $state<StatusMessage | null>(null);
+  $effect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = captureStatusChannel.subscribe((message) => {
+      clearTimeout(timer);
+      if (message?.type === 'error') {
+        toast = message;
+        timer = setTimeout(() => (toast = null), 6000);
+      } else {
+        toast = null;
+      }
+    });
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
   });
 
   const busy = $derived({
@@ -140,8 +167,21 @@
     return delta > 0 ? `+${delta}` : String(delta);
   }
 
-  function detectorLabel(kind: DetectorKind, label: MessageKey): string {
-    return busy[kind] ? m('Cargando…') : m(label);
+  const progress = $derived({
+    blob: 0,
+    face: panel.detectors.faceProgress,
+    blink: panel.detectors.blinkProgress,
+  });
+
+  // While the model downloads the label counts up; tapping again cancels.
+  function detectorLabel(
+    kind: DetectorKind,
+    label: MessageKey,
+    short?: MessageKey,
+  ): string {
+    if (!busy[kind]) return m(short ?? label);
+    const percent = Math.floor(progress[kind] * 100);
+    return percent > 0 && percent < 100 ? `${percent}%` : '…';
   }
 </script>
 
@@ -194,52 +234,94 @@
   aria-label={m('Controles rápidos para mobile')}
 >
   {#if showFxStrip}
-    <div class="m-rail" role="toolbar" aria-label={m('Cámara')}>
-      {#if camera.canSwitchFacing}
+    <div class="m-rail" role="toolbar" aria-label={m('Herramientas')}>
+      <div class="m-rail-group">
+        {#if camera.canSwitchFacing}
+          <button
+            type="button"
+            class="m-rail-btn"
+            id="btnMobileSwitchCamera"
+            aria-label={m('Cambiar cámara')}
+            disabled={camera.selectDisabled}
+            onclick={() => adapter.switchCamera()}
+          >
+            <i class="fa-solid fa-switch-camera" aria-hidden="true"></i>
+            <span>{m('Cambiar')}</span>
+          </button>
+        {/if}
+        {#if camera.frontFacing}
+          <button
+            type="button"
+            class={['m-rail-btn', { 'is-active': camera.previewMirrored }]}
+            id="btnMobileMirror"
+            aria-pressed={camera.previewMirrored}
+            title={m(
+              'Ver la cámara frontal como un espejo. Las fotos y videos se guardan sin espejar.',
+            )}
+            onclick={() => adapter.toggleMirror()}
+          >
+            <i class="fa-solid fa-flip-horizontal" aria-hidden="true"></i>
+            <span>{m('Espejo')}</span>
+          </button>
+        {/if}
         <button
           type="button"
-          class="m-rail-btn"
-          id="btnMobileSwitchCamera"
-          aria-label={m('Cambiar cámara')}
-          disabled={camera.selectDisabled}
-          onclick={() => adapter.switchCamera()}
+          class={['m-rail-btn', { 'is-active': timer > 0 }]}
+          id="btnMobileTimer"
+          aria-label={timer > 0
+            ? m('Temporizador de foto: {seconds} segundos', { seconds: timer })
+            : m('Temporizador de foto: apagado')}
+          disabled={chrome.lockCaptureSettings}
+          onclick={nextTimer}
         >
-          <i class="fa-solid fa-switch-camera" aria-hidden="true"></i>
-          <span>{m('Cambiar')}</span>
+          <i class="fa-solid fa-timer" aria-hidden="true"></i>
+          <span aria-hidden="true"
+            >{timer > 0 ? `${timer} s` : m('Demora')}</span
+          >
         </button>
-      {/if}
-      {#if camera.frontFacing}
-        <button
-          type="button"
-          class={['m-rail-btn', { 'is-active': camera.previewMirrored }]}
-          id="btnMobileMirror"
-          aria-pressed={camera.previewMirrored}
-          title={m(
-            'Ver la cámara frontal como un espejo. Las fotos y videos se guardan sin espejar.',
-          )}
-          onclick={() => adapter.toggleMirror()}
-        >
-          <i class="fa-solid fa-flip-horizontal" aria-hidden="true"></i>
-          <span>{m('Espejo')}</span>
-        </button>
-      {/if}
-      <button
-        type="button"
-        class={['m-rail-btn', { 'is-active': timer > 0 }]}
-        id="btnMobileTimer"
-        aria-label={timer > 0
-          ? m('Temporizador de foto: {seconds} segundos', { seconds: timer })
-          : m('Temporizador de foto: apagado')}
-        disabled={chrome.lockCaptureSettings}
-        onclick={nextTimer}
-      >
-        <i class="fa-solid fa-timer" aria-hidden="true"></i>
-        <span aria-hidden="true">{timer > 0 ? `${timer} s` : m('Demora')}</span>
-      </button>
+      </div>
+      <div class="m-rail-group" role="group" aria-label={m('Detectores')}>
+        {#each detectors as detector (detector.kind)}
+          <button
+            type="button"
+            class={[
+              'm-rail-btn',
+              {
+                'is-active': panel.detectors[detector.kind],
+                'is-busy': busy[detector.kind],
+              },
+            ]}
+            id={detector.id}
+            aria-label={m(detector.label)}
+            aria-pressed={panel.detectors[detector.kind]}
+            aria-busy={busy[detector.kind]}
+            disabled={chrome.lockDetectors && !busy[detector.kind]}
+            onclick={() =>
+              adapter.toggleDetector(
+                detector.kind,
+                !panel.detectors[detector.kind],
+              )}
+          >
+            <i class={['fa-solid', detector.icon]} aria-hidden="true"></i>
+            <span
+              >{detectorLabel(
+                detector.kind,
+                detector.label,
+                detector.short,
+              )}</span
+            >
+          </button>
+        {/each}
+      </div>
     </div>
   {/if}
 
   <div class={['m-fx', { hidden: !showFxStrip }]} id="mobileFxStrip">
+    {#if toast}
+      <div class="m-toast" id="mobileToast" role="alert">
+        {t(toast.key, toast.values)}
+      </div>
+    {/if}
     {#if showFaceRow}
       <div class="m-context" id="mobileFaceRow">
         <div
@@ -262,7 +344,7 @@
       </div>
     {/if}
     {#if showColorRow}
-      <div class="m-context" id="mobileColorRow">
+      <div class="m-context m-context-color" id="mobileColorRow">
         <button
           type="button"
           class="m-context-btn"
@@ -272,7 +354,6 @@
           onclick={() => adapter.pickColor()}
         >
           <i class="fa-solid fa-eyedropper" aria-hidden="true"></i>
-          <span aria-hidden="true">{m('Elegir color')}</span>
         </button>
         {@render swatches(
           panel.blobColor,
@@ -283,52 +364,24 @@
         )}
       </div>
     {/if}
-    <div class="m-strip" role="toolbar" aria-label={m('Efectos')}>
-      <div class="m-strip-group" role="radiogroup" aria-label={m('Aspecto')}>
-        {#each presets as preset (preset.id)}
-          <button
-            type="button"
-            role="radio"
-            class={[
-              'm-chip',
-              { 'is-active': panel.activePreset === preset.id },
-            ]}
-            data-mobile-preset={preset.id}
-            aria-checked={panel.activePreset === preset.id}
-            onclick={() => adapter.applyPreset(preset.id)}
-          >
-            <span class={['m-look', `m-look-${preset.id}`]} aria-hidden="true"
-            ></span>
-            <span>{m(preset.label)}</span>
-          </button>
-        {/each}
-      </div>
-      <div class="m-strip-group" role="group" aria-label={m('Detectores')}>
-        {#each detectors as detector (detector.kind)}
-          <button
-            type="button"
-            class={[
-              'm-chip',
-              {
-                'is-active': panel.detectors[detector.kind],
-                'is-busy': busy[detector.kind],
-              },
-            ]}
-            id={detector.id}
-            aria-pressed={panel.detectors[detector.kind]}
-            aria-busy={busy[detector.kind]}
-            disabled={chrome.lockDetectors || busy[detector.kind]}
-            onclick={() =>
-              adapter.toggleDetector(
-                detector.kind,
-                !panel.detectors[detector.kind],
-              )}
-          >
-            <i class={['fa-solid', detector.icon]} aria-hidden="true"></i>
-            <span>{detectorLabel(detector.kind, detector.label)}</span>
-          </button>
-        {/each}
-      </div>
+    <div class="m-looks" role="radiogroup" aria-label={m('Aspecto')}>
+      {#each presets as preset (preset.id)}
+        <button
+          type="button"
+          role="radio"
+          class={[
+            'm-look-btn',
+            { 'is-active': panel.activePreset === preset.id },
+          ]}
+          data-mobile-preset={preset.id}
+          aria-checked={panel.activePreset === preset.id}
+          onclick={() => adapter.applyPreset(preset.id)}
+        >
+          <span class={['m-look', `m-look-${preset.id}`]} aria-hidden="true"
+          ></span>
+          <span>{m(preset.label)}</span>
+        </button>
+      {/each}
     </div>
   </div>
 

@@ -247,6 +247,13 @@ export function loadWebcamSettings(
     storage.saveJson(STORAGE_KEY, config);
   }
 
+  // The phone preview shows the camera as it is; the mirror is opt-in.
+  if (config.mirrorPreviewOffV1 !== true) {
+    config.mirrorPreview = false;
+    config.mirrorPreviewOffV1 = true;
+    storage.saveJson(STORAGE_KEY, config);
+  }
+
   if (config.faceVisualModeDefaultV2 !== true) {
     const saved = configObject(config.quickDetectorSettings);
     const legacy = normalizeFaceVisualFlags(saved);
