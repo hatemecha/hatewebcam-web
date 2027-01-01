@@ -715,9 +715,9 @@ test.describe('phone camera', () => {
       });
     const first = await trackId();
     await video.evaluate((node) => {
-      const [track] = node.srcObject.getVideoTracks();
-      track.stop();
-      track.dispatchEvent(new Event('ended'));
+      // The system ended the camera in the background; now the person is back.
+      node.srcObject.getVideoTracks()[0].stop();
+      document.dispatchEvent(new Event('visibilitychange'));
     });
     await expect
       .poll(async () => {
