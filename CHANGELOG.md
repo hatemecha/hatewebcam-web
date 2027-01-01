@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-rc.2
+
+Rediseño de la interfaz, cámara del teléfono rehecha y detectores más rápidos y precisos.
 
 - Nueva identidad visual: negro frío, blanco y rojo, favicon de webcam y tipografía Archivo Variable autoalojada. Geist Mono se mantiene para datos y rótulos técnicos.
 - Cámara y video: ilustraciones con dithering en los estados vacíos. El giro se puede pausar y respeta la preferencia de movimiento reducido. La imagen capturada y el video exportado no llevan estas ilustraciones.

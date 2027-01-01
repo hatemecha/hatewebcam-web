@@ -4,7 +4,7 @@
 
 A **local** webcam and video editor in the browser: live filters, visual detectors, photo/video capture, and a timeline editor with Visual FX. No accounts, no backend, and no uploads.
 
-**Try it:** <https://hatemecha.github.io/hatewebcam-web/> · version **0.1.0-rc.1**
+**Try it:** <https://hatemecha.github.io/hatewebcam-web/> · version **0.1.0-rc.2**
 
 ![hatewebcam view](docs/images/webcam-desktop.jpg)
 
