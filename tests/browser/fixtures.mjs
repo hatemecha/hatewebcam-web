@@ -110,17 +110,32 @@ export async function installWebkitCamera(target) {
   await target.addInitScript(installWebkitFakeCamera);
 }
 
+// Firefox's fake camera claims to be the rear one. The app then hides the
+// selfie controls, so report the front camera the phone tests stand for.
+const reportFrontCamera = () => {
+  const getSettings = MediaStreamTrack.prototype.getSettings;
+  MediaStreamTrack.prototype.getSettings = function () {
+    const settings = getSettings.call(this);
+    return this.kind === 'video'
+      ? { ...settings, facingMode: 'user' }
+      : settings;
+  };
+};
+
+async function prepareCamera(target, browserName) {
+  if (browserName === 'webkit') await installWebkitCamera(target);
+  if (browserName === 'firefox') await target.addInitScript(reportFrontCamera);
+}
+
 export async function newContext(browser, options) {
   const context = await browser.newContext(options);
-  if (browser.browserType().name() === 'webkit') {
-    await installWebkitCamera(context);
-  }
+  await prepareCamera(context, browser.browserType().name());
   return context;
 }
 
 export const test = base.extend({
   page: async ({ page, browserName }, use) => {
-    if (browserName === 'webkit') await installWebkitCamera(page);
+    await prepareCamera(page, browserName);
     await use(page);
   },
 });
