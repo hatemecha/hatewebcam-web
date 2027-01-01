@@ -235,6 +235,12 @@ try {
         app.preferences.setMobileFxPanelVisible(false);
       });
     },
+    setTargetColor: (color) => {
+      whenAppReady(() => {
+        app.colorPicker.cancel();
+        app.preferences.setTargetColor(color);
+      });
+    },
     setBlobColor: (color) => {
       whenAppReady(() => app.preferences.setQuickBlobColor(color));
     },

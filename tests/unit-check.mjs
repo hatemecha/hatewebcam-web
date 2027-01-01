@@ -34,7 +34,9 @@ import {
 } from '../src/media/effects/face-mesh-client.ts';
 import {
   canWarmFaceMesh,
+  faceMeshFileUrl,
   fetchFaceMeshAssets,
+  releaseFaceMeshAssets,
 } from '../src/media/face-mesh-loader.ts';
 import {
   classifyCameraError,
@@ -350,13 +352,16 @@ async function checkFaceMeshFallsBackAfterClassicWorkerFailure() {
     async close() {}
   }
   const restore = [
-    mockGlobal('document', { baseURI: 'http://localhost/' }),
+    mockGlobal('document', {
+      baseURI: 'http://localhost/',
+      createElement: () => ({ getContext: () => ({ fillRect() {} }) }),
+    }),
+    mockGlobal('console', { ...console, warn() {} }),
     mockGlobal('Worker', ClassicWorker),
     mockGlobal('OffscreenCanvas', class {}),
     mockGlobal('createImageBitmap', () => {
       throw new Error('Fallback should receive the original image');
     }),
-    mockGlobal('HATEWEBCAM_FACE_MESH_WORKER', true),
     mockGlobal('FaceMesh', FaceMeshFallback),
   ];
   try {
@@ -420,22 +425,23 @@ function checkReusableMorphologyBuffers() {
   assert.equal(effect.targetColor, '#ff0000');
   assert.deepEqual(
     Array.from(effect.hsvMin),
-    [150, 195, 195],
+    [169, 195, 135],
     'red selection must wrap the hue range',
   );
-  assert.deepEqual(Array.from(effect.hsvMax), [30, 255, 255]);
+  assert.deepEqual(Array.from(effect.hsvMax), [11, 255, 255]);
   assert.equal(effect.setColorFromHex('#00c853'), true);
   assert.equal(effect.targetColor, '#00c853');
   assert.equal(effect.setColorFromHex('invalid'), false);
 
   const blob = { x: 0, y: 0, width: 20, height: 20, area: 400, cx: 10, cy: 10 };
-  effect._stabilizeBlobs([blob], 0);
-  const smoothed = effect._stabilizeBlobs([{ ...blob, x: 10, cx: 20 }], 30);
-  assert.equal(
-    smoothed[0].x,
-    6.5,
-    'box movement must stay responsive without jittering',
-  );
+  const moveBy = (distance) => {
+    effect._trackedBlobs = [];
+    effect._stabilizeBlobs([blob], 0);
+    const next = { ...blob, x: distance, cx: 10 + distance };
+    return effect._stabilizeBlobs([next], 30)[0].x / distance;
+  };
+  assert.ok(moveBy(1) < 0.7, 'the jitter of a still object is smoothed');
+  assert.ok(moveBy(16) > 0.9, 'the box of a moving object does not trail');
   assert.equal(
     effect._stabilizeBlobs([], 100).length,
     1,
@@ -2328,6 +2334,7 @@ async function checkEffectsOnlyExportSkipsBaseRender() {
       qualityEnhancer: true,
     },
     renderEngine: {
+      getProfile: () => RENDER_PROFILES.export,
       recordingCanvas: { width: 100, height: 100 },
       recordingCtx: {},
     },
@@ -2367,6 +2374,12 @@ async function checkEffectsOnlyExportSkipsBaseRender() {
     },
     syncDetectorsAt: async () => {},
   };
+  app.detectors = {
+    analyzeFrame: async () => {
+      assert.equal(app.effectsOnlyCalls, 0, 'detect before drawing the frame');
+      app.analyzedFrames = (app.analyzedFrames ?? 0) + 1;
+    },
+  };
   exporter.seekVideoForExport = async (time) => {
     assert.equal(
       time,
@@ -2389,6 +2402,7 @@ async function checkEffectsOnlyExportSkipsBaseRender() {
     'effects-only export must not call the full video-base renderer',
   );
   assert.equal(app.effectsOnlyCalls, 1);
+  assert.equal(app.analyzedFrames, 1);
 }
 
 async function checkExportFrameProgressThrottlesInnerStages() {
@@ -2407,6 +2421,8 @@ async function checkExportFrameProgressThrottlesInnerStages() {
     },
 
     capture: { renderSourceFrameBuffer() {} },
+    renderEngine: { getProfile: () => RENDER_PROFILES.export },
+    detectors: { analyzeFrame: async () => {} },
   };
   const exporter = new VideoExporter(app.editor, app);
   exporter.updateVideoExportProgress = (done, total, fps, meta) => {
@@ -3990,6 +4006,48 @@ async function checkFaceMeshDownloadReportsProgressAndFailsLoudly() {
       'progress never goes backwards',
     );
 
+    assert.match(faceMeshFileUrl('face_mesh.js'), /^blob:/);
+    let requests = 0;
+    mockGlobal('fetch', async () => {
+      requests += 1;
+      return { ok: true, body: stream(1000) };
+    });
+    await fetchFaceMeshAssets();
+    assert.equal(requests, 0, 'files in memory are not requested again');
+
+    releaseFaceMeshAssets();
+    await Promise.all([fetchFaceMeshAssets(), fetchFaceMeshAssets()]);
+    const fileCount = requests;
+    assert.equal(fileCount, 6, 'two detectors share one download');
+
+    // One file fails: a retry only asks for what is missing.
+    releaseFaceMeshAssets();
+    requests = 0;
+    let broken = true;
+    mockGlobal('fetch', async (url) => {
+      requests += 1;
+      if (broken && url.pathname.endsWith('.wasm')) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        return { ok: false, status: 503 };
+      }
+      return { ok: true, body: stream(1000) };
+    });
+    await assert.rejects(fetchFaceMeshAssets(), /face_mesh_download_failed/);
+    broken = false;
+    requests = 0;
+    await fetchFaceMeshAssets();
+    assert.equal(requests, 1, 'a retry resumes');
+
+    // Cancelling one detector leaves the download to the other.
+    releaseFaceMeshAssets();
+    const first = new AbortController();
+    const cancelled = fetchFaceMeshAssets(undefined, first.signal);
+    const kept = fetchFaceMeshAssets();
+    first.abort();
+    await assert.rejects(cancelled);
+    await kept;
+
+    releaseFaceMeshAssets();
     mockGlobal('fetch', async () => ({ ok: false, status: 404 }));
     await assert.rejects(
       fetchFaceMeshAssets(),
@@ -4004,6 +4062,7 @@ async function checkFaceMeshDownloadReportsProgressAndFailsLoudly() {
       'a cancelled download stops at once',
     );
   } finally {
+    releaseFaceMeshAssets();
     restoreFetch();
     restoreDocument();
   }
@@ -4018,6 +4077,318 @@ function checkFaceMeshWarmupOnlyOnUnmeteredLinks() {
   assert.equal(canWarmFaceMesh({ effectiveType: '4g' }), false);
 }
 
+/** Runs `body` with a Face Mesh whose results the test decides. */
+async function withFakeFaceMesh(body) {
+  const meshes = [];
+  class FaceMesh {
+    sent = 0;
+    faces = [];
+    constructor() {
+      meshes.push(this);
+    }
+    setOptions() {}
+    onResults(listener) {
+      this.listener = listener;
+    }
+    async initialize() {}
+    async send() {
+      this.sent += 1;
+      if (this.failure) throw this.failure;
+      await Promise.resolve();
+      this.listener({ multiFaceLandmarks: this.faces });
+    }
+    async close() {}
+  }
+  let now = 1000;
+  const context = new Proxy({}, { get: () => () => {}, set: () => true });
+  const restore = [
+    mockGlobal('document', {
+      createElement: () => ({ getContext: () => context }),
+    }),
+    mockGlobal('FaceMesh', FaceMesh),
+    mockGlobal('performance', { now: () => now }),
+    mockGlobal('console', { ...console, warn() {}, error() {} }),
+  ];
+  try {
+    await body({ meshes, advance: (ms) => (now += ms), now: () => now });
+  } finally {
+    disposeIdleFaceMesh();
+    for (const restoreGlobal of restore.reverse()) restoreGlobal();
+  }
+}
+
+/** Landmarks with both eyes open by `ear` in a frame of that aspect. */
+function faceWithEyes(ear, aspect, { x = 0.5, width = 0.2 } = {}) {
+  const landmarks = Array.from({ length: 478 }, () => ({ x, y: 0.5, z: 0 }));
+  const eyeWidth = width / 4;
+  const eye = ([inner, outer, top, bottom], center) => {
+    const lid = (ear * eyeWidth * aspect) / 2;
+    landmarks[inner] = { x: center - eyeWidth / 2, y: 0.5, z: 0 };
+    landmarks[outer] = { x: center + eyeWidth / 2, y: 0.5, z: 0 };
+    landmarks[top] = { x: center, y: 0.5 - lid, z: 0 };
+    landmarks[bottom] = { x: center, y: 0.5 + lid, z: 0 };
+  };
+  eye([33, 133, 159, 145], x - width / 4);
+  eye([362, 263, 386, 374], x + width / 4);
+  landmarks[10] = { x: x - width / 2, y: 0.5 - width / 2, z: 0 };
+  landmarks[152] = { x: x + width / 2, y: 0.5 + width / 2, z: 0 };
+  return landmarks;
+}
+
+async function checkBlinksInAnyOrientationAndEyeShape() {
+  await withFakeFaceMesh(async ({ advance }) => {
+    for (const aspect of [16 / 9, 9 / 16]) {
+      // A wide eye and a narrow one, which used to count as always closed.
+      for (const open of [0.34, 0.21]) {
+        const blink = new BlinkDetection();
+        let blinks = 0;
+        let closed = false;
+        blink.setBlinkCallback((eye) => {
+          if (eye !== 'none' && !closed) blinks += 1;
+          closed = eye !== 'none';
+        });
+        const show = (ear, times) => {
+          for (let i = 0; i < times; i += 1) {
+            advance(33);
+            blink._onLandmarks(faceWithEyes(ear, aspect), aspect);
+          }
+        };
+        show(open, 120);
+        assert.equal(blinks, 0, `open eyes (${open}, ${aspect})`);
+        for (let i = 0; i < 3; i += 1) {
+          show(open * 0.3, 4);
+          show(open, 20);
+        }
+        assert.equal(blinks, 3, `each blink counts once (${open}, ${aspect})`);
+        blink.dispose();
+      }
+    }
+  });
+}
+
+async function checkFaceBoxFollowsMovement() {
+  await withFakeFaceMesh(async ({ advance, now }) => {
+    const face = new FaceDetection();
+    const see = (x) => {
+      advance(33);
+      face._onResults({
+        faces: [faceWithEyes(0.3, 1, { x })],
+        aspect: 1,
+        capturedTs: now() - 30,
+      });
+      return face._faces[0];
+    };
+    see(0.5);
+    const still = see(0.502);
+    assert.ok(still.centerX < 0.5015, 'the jitter of a still face is smoothed');
+    assert.equal(still.velocityX, 0, 'jitter is not movement');
+
+    let x = 0.5;
+    let tracked;
+    for (let i = 0; i < 8; i += 1) tracked = see((x += 0.02));
+    // 30 ms passed since that frame: the face is about 0.018 further.
+    const shown = face._leadFace(tracked, now());
+    const center = (shown.minX + shown.maxX) / 2;
+    assert.ok(
+      Math.abs(center - (x + 0.018)) < 0.012,
+      `the box is drawn where the face is by now (${center} vs ${x})`,
+    );
+    assert.equal(face._faces.length, 1);
+
+    face._onResults({ faces: [], aspect: 1, capturedTs: now() });
+    assert.equal(face._faces.length, 1, 'one missed result does not flicker');
+    advance(2000);
+    face._onResults({ faces: [], aspect: 1, capturedTs: now() });
+    assert.equal(face._faces.length, 0, 'a face that left is forgotten');
+    face.dispose();
+  });
+}
+
+async function checkFaceAnalyzerPaceAndFailure() {
+  await withFakeFaceMesh(async ({ meshes, advance }) => {
+    const face = new FaceDetection();
+    let failure = null;
+    face.onFailure = (error) => (failure = error);
+    await face.initPromise;
+    const video = { readyState: 4, videoWidth: 540, videoHeight: 960 };
+    const [mesh] = meshes;
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+    // 30 FPS frames arrive a hair before the 33 ms interval: analyze them all.
+    face.processIntervalMs = 33;
+    for (let i = 0; i < 6; i += 1) {
+      advance(32.5);
+      face.analyzer.offer(video, 33, null);
+      await settle();
+    }
+    assert.equal(mesh.sent, 6, 'no frame is skipped at the camera rate');
+    assert.equal(face.frameAspect, 540 / 960);
+    face.analyzer.offer(video, 33, null);
+    await settle();
+    assert.equal(mesh.sent, 6, 'the same frame is not analyzed twice');
+
+    mesh.failure = new Error('context_lost');
+    for (let i = 0; i < 3; i += 1) {
+      advance(500);
+      await face.analyze(video, null);
+    }
+    assert.equal(failure, mesh.failure, 'a broken detector says so');
+    assert.equal(face.getDetectionSummary().status, 'error');
+    face.dispose();
+  });
+}
+
+async function checkFaceTakesOverTheBlinkMesh() {
+  await withFakeFaceMesh(async ({ meshes }) => {
+    const detectors = new Detectors({
+      settingsStore: { loadObject: () => ({}) },
+      quickDetectorSettings: {},
+      preferences: { applyQuickDetectorSettingsToEffects() {} },
+      camera: { applyDetectorPerformanceProfile() {} },
+    });
+    detectors.enableFaceEffect('blink');
+    await detectors.blink.initPromise;
+    detectors.enableFaceEffect('face');
+    await detectors.face.initPromise;
+    assert.equal(meshes.length, 1, 'both detectors run on one model');
+    assert.equal(detectors.blink.initPromise, null);
+    detectors.dispose();
+  });
+}
+
+function checkColorWindow() {
+  const restoreDocument = mockGlobal('document', {
+    createElement: () => ({ getContext: () => ({}) }),
+  });
+  try {
+    const color = new BlobTracking();
+    assert.equal(color.matchesAnyColor, true);
+    const matches = (r, g, b) => {
+      const pixel = color.rgbToHsv(r, g, b);
+      const { hsvMin: min, hsvMax: max } = color;
+      const hue =
+        min[0] <= max[0]
+          ? pixel[0] >= min[0] && pixel[0] <= max[0]
+          : pixel[0] >= min[0] || pixel[0] <= max[0];
+      return (
+        hue &&
+        pixel[1] >= min[1] &&
+        pixel[1] <= max[1] &&
+        pixel[2] >= min[2] &&
+        pixel[2] <= max[2]
+      );
+    };
+    color.setColorFromPixel(190, 40, 45);
+    assert.equal(color.matchesAnyColor, false);
+    assert.equal(matches(190, 40, 45), true);
+    assert.equal(matches(110, 22, 26), true, 'the same object in shadow');
+    assert.equal(matches(235, 60, 62), true, 'and in full light');
+    assert.equal(matches(205, 150, 125), false, 'skin is not red');
+    assert.equal(matches(200, 120, 30), false, 'orange is not red');
+
+    // A swatch stands for real objects, which are duller than a pure color.
+    color.setColorFromHex('#ff2222');
+    assert.equal(matches(170, 45, 48), true);
+    assert.equal(matches(205, 150, 125), false);
+    color.setColorFromHex('#00c853');
+    assert.equal(matches(40, 120, 70), true);
+
+    color.setColorFromPixel(240, 240, 238);
+    assert.equal(matches(228, 230, 235), true, 'white has no hue to match');
+    assert.equal(matches(190, 40, 45), false);
+    assert.equal(matches(40, 40, 42), false);
+  } finally {
+    restoreDocument();
+  }
+}
+
+async function checkCameraRecoversAfterBackground() {
+  const makeStream = () => {
+    const track = {
+      readyState: 'live',
+      listeners: {},
+      addEventListener(type, listener) {
+        this.listeners[type] = listener;
+      },
+      getSettings: () => ({}),
+      stop() {
+        this.readyState = 'ended';
+      },
+    };
+    return {
+      track,
+      getTracks: () => [track],
+      getVideoTracks: () => [track],
+    };
+  };
+  const streams = [];
+  const restoreNavigator = mockGlobal('navigator', {
+    userAgent: '',
+    mediaDevices: {
+      getUserMedia: async () => {
+        streams.push(makeStream());
+        return streams.at(-1);
+      },
+    },
+  });
+  try {
+    const manager = new CameraManager();
+    let lost = 0;
+    let plays = 0;
+    manager.onLost = () => (lost += 1);
+    const video = {
+      paused: false,
+      srcObject: null,
+      async play() {
+        plays += 1;
+        this.paused = false;
+      },
+    };
+    await manager.start(video);
+    video.paused = true;
+    assert.equal(manager.resume(), true, 'a paused camera only has to play');
+    assert.equal(plays, 2);
+    streams[0].track.readyState = 'ended';
+    streams[0].track.listeners.ended();
+    assert.equal(lost, 1);
+    assert.equal(manager.resume(), false, 'a closed camera has to reopen');
+    await manager.start(video);
+    streams[0].track.listeners.ended();
+    assert.equal(lost, 1, 'an older camera ending changes nothing');
+  } finally {
+    restoreNavigator();
+  }
+}
+
+async function checkPreviewSurvivesMissingFrameCallbacks() {
+  let animationFrames = 0;
+  const timers = [];
+  const restore = [
+    mockGlobal('requestAnimationFrame', () => (animationFrames += 1)),
+    mockGlobal('cancelAnimationFrame', () => {}),
+    mockGlobal('setTimeout', (callback) => timers.push(callback)),
+    mockGlobal('clearTimeout', () => {}),
+  ];
+  try {
+    const renderer = new PreviewRenderer({
+      isPageVisible: true,
+      sourceMode: 'camera',
+      editor: null,
+      videoEl: {
+        paused: false,
+        readyState: 4,
+        requestVideoFrameCallback: () => 7,
+        cancelVideoFrameCallback() {},
+      },
+    });
+    renderer.scheduleRenderLoop();
+    assert.equal(animationFrames, 0);
+    timers.at(-1)();
+    assert.equal(animationFrames, 1, 'the picture must not stay frozen');
+  } finally {
+    for (const restoreGlobal of restore.reverse()) restoreGlobal();
+  }
+}
+
 checkPreviewMirrorOnlyFlipsThePreview();
 checkCameraFramesAreNeverAutoRotated();
 checkFaceBoxFollowsCroppedPreview();
@@ -4025,4 +4396,11 @@ await checkFaceMeshPoolReusesAndCloses();
 checkAdaptiveInferenceInterval();
 checkFaceMeshWarmupOnlyOnUnmeteredLinks();
 await checkFaceMeshDownloadReportsProgressAndFailsLoudly();
+await checkBlinksInAnyOrientationAndEyeShape();
+await checkFaceBoxFollowsMovement();
+await checkFaceAnalyzerPaceAndFailure();
+await checkFaceTakesOverTheBlinkMesh();
+checkColorWindow();
+await checkCameraRecoversAfterBackground();
+await checkPreviewSurvivesMissingFrameCallbacks();
 console.log('Unit check passed.');

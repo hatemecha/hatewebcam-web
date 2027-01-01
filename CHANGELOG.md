@@ -19,7 +19,19 @@
   - Diseño propio en horizontal, con el obturador a la derecha.
 - Corregido: en pantallas de hasta 900 px la imagen horizontal se giraba 90°; ahora se recorta para llenar la vista. Los recuadros de caras siguen a la cara con ese recorte y con el espejo.
 - Detectores más rápidos: el modelo de caras se reutiliza al apagarlo y volver a encenderlo (unos 100 ms en vez de más de un segundo). El ritmo de análisis se adapta al teléfono para no trabar la vista previa. Con Wi-Fi los archivos del modelo se descargan antes de usarlos.
-- La carga de Caras y Ojos muestra el porcentaje de descarga y se puede cancelar tocando de nuevo. Si no llegan datos por 25 s o el modelo no arranca en 40 s, falla con un aviso visible y el botón vuelve a quedar disponible (antes podía quedarse en "Cargando…" sin fin).
+- La carga de Caras y Ojos muestra el porcentaje de descarga y se puede cancelar tocando de nuevo. Si no llegan datos por 25 s o el modelo no arranca en 60 s, falla con un aviso visible y el botón vuelve a quedar disponible (antes podía quedarse en "Cargando…" sin fin).
+
+- Caras y Ojos ahora corren fuera del hilo principal también en el teléfono: la app no se congela al encenderlos, el primer recuadro aparece mucho antes y la vista previa mantiene su fluidez. El modelo se descarga una sola vez; un reintento sigue desde lo que ya bajó.
+- Los recuadros siguen a la cara con menos retraso y sin temblar cuando está quieta. Los dos detectores usan un único modelo.
+- Pestañeos corregido con la cámara en vertical, donde se marcaban de forma permanente; además se ajusta a la apertura de cada ojo.
+- Color reconoce el mismo objeto con más o menos luz y confunde menos la piel con el rojo. Blancos y grises se buscan por brillo.
+- Exportación: caras y pestañeos se analizan en el mismo cuadro que se dibuja.
+- Teléfono:
+  - La fila de Color elige qué color seguir (antes solo cambiaba el recuadro) y muestra la indicación para tomarlo del video. El color del recuadro pasó a Ajustes.
+  - Se ve qué encuentra cada detector activo.
+  - Los teléfonos de más de 900 px de ancho en horizontal mantienen los controles de cámara.
+  - La cámara vuelve sola cuando el sistema la cierra o la pausa en segundo plano.
+  - Columna de herramientas más chica, áreas táctiles más grandes y sin zoom automático al escribir en iOS.
 
 ## 0.1.0-rc.1
 

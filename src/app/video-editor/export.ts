@@ -26,6 +26,7 @@ import { clamp } from '../../domain/webcam-settings.ts';
 import { downloadBlob, showStatus } from '../../presentation/feedback.ts';
 import type { PreviewRenderer } from '../../presentation/preview-renderer.ts';
 import type { RenderEngine } from '../../media/render-engine.ts';
+import type { Detectors } from '../../media/detectors.ts';
 import type { WebcamCamera } from '../webcam-camera.ts';
 import type { WebcamCapture } from '../webcam-capture.ts';
 import type { WebcamPreferences } from '../webcam-preferences.ts';
@@ -77,6 +78,7 @@ export interface ExportHost {
   >;
   preferences: Pick<WebcamPreferences, 'flushPendingClipConfigSync'>;
   camera: Pick<WebcamCamera, 'updatePreviewPlaceholder'>;
+  detectors: Pick<Detectors, 'analyzeFrame'>;
 }
 
 export class VideoExporter {
@@ -336,6 +338,11 @@ export class VideoExporter {
       { stage: 'detectors', time },
     );
     await this.editor.timelineEffects.syncDetectorsAt(time, false);
+    this.run?.signal.throwIfAborted();
+    await this.host.detectors.analyzeFrame(
+      this.host.videoEl,
+      this.host.renderEngine.getProfile('export'),
+    );
     this.run?.signal.throwIfAborted();
     await this.editor.visualFx?.syncAt(time);
     const visualFx = this.editor.visualFx?.activeEffect;

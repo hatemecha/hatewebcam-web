@@ -120,7 +120,6 @@ export function normalizePerformanceMode(value: unknown): PerformanceMode {
     : 'normal';
 }
 export const MEDIAPIPE_FACE_MESH_BASE_URL = 'vendor/mediapipe/face_mesh';
-export const MEDIAPIPE_FACE_MESH_SRC = `${MEDIAPIPE_FACE_MESH_BASE_URL}/face_mesh.js`;
 export const MEDIAPIPE_CONSOLE_NOISE_PATTERNS = [
   'gl_context_webgl.cc',
   'gl_context.cc:351',

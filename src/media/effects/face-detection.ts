@@ -1,4 +1,3 @@
-import { perfDev } from '../../app/perf-dev.ts';
 import type { RenderProfile } from '../render-engine.ts';
 import {
   faceFlagsFromVisualMode,
@@ -6,24 +5,12 @@ import {
   normalizeFaceLabel,
   normalizeFaceLabelMode,
 } from '../../domain/webcam-settings.ts';
-import type {
-  FaceLandmark,
-  FaceMeshResults,
-} from '../../workers/face-mesh-protocol.ts';
+import type { FaceLandmark } from '../../workers/face-mesh-protocol.ts';
 import {
   mapNormToCanvas,
   type VideoDrawMetrics,
 } from '../subject/subject-frame-map.ts';
-import {
-  acquireFaceMesh,
-  adaptiveInferenceInterval,
-  FACE_MESH_SETTINGS,
-  isFaceMeshLoaded,
-  prepareFaceMeshInput,
-  releaseFaceMesh,
-  type FaceFrameBuffer,
-  type PooledFaceMesh,
-} from './face-mesh-client.ts';
+import { FaceAnalyzer, type AnalyzedFrame } from './face-analyzer.ts';
 
 type FaceMeasurement = ReturnType<FaceDetection['_measureFace']>;
 type FaceRect = NonNullable<ReturnType<FaceDetection['_getFaceRect']>>;
@@ -32,7 +19,21 @@ interface TrackedFace extends FaceMeasurement {
   id: number;
   lastSeenTs: number;
   missedFrames: number;
+  /** Measured center, before smoothing, and when its frame was taken. */
+  rawX: number;
+  rawY: number;
+  capturedTs: number;
+  /** Normalized units per millisecond. */
+  velocityX: number;
+  velocityY: number;
 }
+
+/** Movement below this share of the face size is jitter, not motion. */
+const STILL_RATIO = 0.015;
+/** Movement of this share of the face size drops the smoothing entirely. */
+const FAST_RATIO = 0.14;
+/** Never guess further ahead than this. */
+const MAX_LEAD_MS = 120;
 
 type DetectorRenderProfile = Partial<RenderProfile> & { overlayOnly?: boolean };
 
@@ -41,17 +42,14 @@ type DetectorRenderProfile = Partial<RenderProfile> & { overlayOnly?: boolean };
  * Draws bounding boxes around detected faces, accounting for canvas transforms
  */
 export class FaceDetection {
-  faceMesh: PooledFaceMesh['mesh'] | null = null;
-  private pooledMesh: PooledFaceMesh | null = null;
-  ready = false;
-  initError: unknown = null;
-  /** Settles once FaceMesh can analyze frames (or failed to start). */
-  initPromise: Promise<void> = Promise.resolve();
-  _processing = false;
-  _lastProcessTs = 0;
-  _inferenceStartTs = 0;
-  _inferenceMs = 0;
-  _expandedFaces = false;
+  private readonly analyzer = new FaceAnalyzer(
+    (result) => this._onResults(result),
+    (error) => this.onFailure?.(error),
+  );
+  /** Called when a detector that was working cannot continue. */
+  onFailure: ((error: unknown) => void) | null = null;
+  /** Width / height of the analyzed frame. */
+  frameAspect = 1;
 
   // Visualization
   boxColor = '#ff2222';
@@ -84,13 +82,17 @@ export class FaceDetection {
   _faces: TrackedFace[] = [];
   _nextFaceId = 1;
   _pixelCanvas = document.createElement('canvas');
-  _pixelCtx = this._pixelCanvas.getContext('2d', {
-    willReadFrequently: true,
-  });
-  _analysisFrame: FaceFrameBuffer = { canvas: null, ctx: null };
+  // Only drawn to and from, never read: it has to stay on the GPU, or every
+  // blurred frame waits for a copy.
+  _pixelCtx = this._pixelCanvas.getContext('2d');
 
-  constructor() {
-    this._initMediaPipe();
+  /** Settles once faces can be analyzed (or the model failed to start). */
+  get initPromise(): Promise<void> {
+    return this.analyzer.started;
+  }
+
+  get initError(): unknown {
+    return this.analyzer.error;
   }
 
   getName() {
@@ -98,16 +100,17 @@ export class FaceDetection {
   }
 
   dispose() {
-    const pooled = this.pooledMesh;
-    this.pooledMesh = null;
-    this.faceMesh = null;
-    this.ready = false;
-    this._processing = false;
+    this.onFailure = null;
     this._faces = [];
-    if (!pooled) return;
-    if (this._expandedFaces) pooled.mesh.setOptions({ ...FACE_MESH_SETTINGS });
-    this._expandedFaces = false;
-    releaseFaceMesh(pooled);
+    this.analyzer.dispose();
+  }
+
+  /**
+   * How long a face survives without being seen. On a slow device one missed
+   * result already takes longer than the configured hold.
+   */
+  _holdMs() {
+    return Math.max(this.detectionHoldMs, this.analyzer.resultIntervalMs * 2.5);
   }
 
   getDetectionSummary(): {
@@ -117,100 +120,55 @@ export class FaceDetection {
     if (this.initError) return { status: 'error', count: 0 };
     const now = performance.now();
     const count = this._faces.filter(
-      (face) => now - (face.lastSeenTs || 0) <= this.detectionHoldMs,
+      (face) => now - (face.lastSeenTs || 0) <= this._holdMs(),
     ).length;
     return { status: count > 0 ? 'detected' : 'searching', count };
   }
 
-  getPrimaryFaceLandmarks(maxAgeMs = this.detectionHoldMs * 2) {
+  /** Landmarks of the closest (largest) face seen recently. */
+  getPrimaryFaceLandmarks(maxAgeMs = this._holdMs() * 2) {
     const now = performance.now();
-    const face = this._faces.find((candidate) => {
-      if (!candidate || !candidate.landmarks) return false;
-      return now - (candidate.lastSeenTs || 0) <= maxAgeMs;
-    });
-    return face ? face.landmarks : null;
+    let primary: TrackedFace | null = null;
+    for (const face of this._faces) {
+      if (!face?.landmarks || now - (face.lastSeenTs || 0) > maxAgeMs) continue;
+      if (!primary || this._getFaceArea(face) > this._getFaceArea(primary))
+        primary = face;
+    }
+    return primary ? primary.landmarks : null;
   }
 
-  _initMediaPipe() {
-    try {
-      if (!isFaceMeshLoaded()) {
-        console.warn('MediaPipe FaceMesh not loaded.');
-        return;
-      }
-
-      const pooled = acquireFaceMesh();
-      const { mesh } = pooled;
-      this.pooledMesh = pooled;
-      this.faceMesh = mesh;
-      this._syncMaxFaces();
-
-      mesh.onResults((results) => {
-        if (this.faceMesh === mesh) this._onResults(results);
-      });
-
-      this.initPromise = pooled.ready
-        .then(() => {
-          if (this.faceMesh !== mesh) return;
-          this.ready = true;
-          this.initError = null;
-        })
-        .catch((e) => {
-          if (this.faceMesh !== mesh) return;
-          this.initError = e;
-          console.error('FaceDetection init error:', e);
-        });
-    } catch (e) {
-      this.initError = e;
-      console.error('FaceDetection: cannot init', e);
-    }
+  /** Analyze this exact frame (export). Resolves with its faces in place. */
+  analyze(video: HTMLVideoElement, profile: DetectorRenderProfile | null) {
+    return this.analyzer.analyze(video, profile);
   }
 
-  /** The shared option set covers two faces; more needs a graph rebuild. */
-  _syncMaxFaces() {
-    if (!this.faceMesh) return;
-    const shared = FACE_MESH_SETTINGS.maxNumFaces!;
-    if (this.maxFaces > shared || this._expandedFaces) {
-      this._expandedFaces = this.maxFaces > shared;
-      this.faceMesh.setOptions({
-        maxNumFaces: Math.max(shared, this.maxFaces),
-      });
-    }
-  }
-
-  _onResults(results: FaceMeshResults) {
-    this._processing = false;
-    if (this._inferenceStartTs) {
-      const elapsed = performance.now() - this._inferenceStartTs;
-      perfDev.record('faceInferenceLatencyMs', elapsed);
-      this._inferenceMs = this._inferenceMs
-        ? this._inferenceMs * 0.7 + elapsed * 0.3
-        : elapsed;
-      this._inferenceStartTs = 0;
-    }
+  _onResults({ faces, aspect, capturedTs }: AnalyzedFrame) {
+    this.frameAspect = aspect;
     const now = performance.now();
     const previousFaces = this._faces.slice();
     const reusedFaceIds = new Set<number>();
     const nextFaces: TrackedFace[] = [];
 
-    if (results.multiFaceLandmarks) {
-      for (const landmarks of results.multiFaceLandmarks) {
-        const detectedFace = this._measureFace(landmarks);
-        const prevFace = this._findMatchingFace(
-          detectedFace,
-          previousFaces,
-          reusedFaceIds,
-        );
-        if (prevFace) reusedFaceIds.add(prevFace.id);
-        nextFaces.push(this._stabilizeFace(detectedFace, prevFace, now));
-      }
+    for (const landmarks of faces) {
+      const detectedFace = this._measureFace(landmarks);
+      const prevFace = this._findMatchingFace(
+        detectedFace,
+        previousFaces,
+        reusedFaceIds,
+      );
+      if (prevFace) reusedFaceIds.add(prevFace.id);
+      nextFaces.push(
+        this._stabilizeFace(detectedFace, prevFace, now, capturedTs),
+      );
     }
 
     for (const prevFace of previousFaces) {
       if (reusedFaceIds.has(prevFace.id)) continue;
-      if (now - (prevFace.lastSeenTs || 0) > this.detectionHoldMs) continue;
+      if (now - (prevFace.lastSeenTs || 0) > this._holdMs()) continue;
       nextFaces.push({
         ...prevFace,
-        lastSeenTs: prevFace.lastSeenTs || now,
+        velocityX: 0,
+        velocityY: 0,
         missedFrames: (prevFace.missedFrames || 0) + 1,
       });
     }
@@ -245,6 +203,15 @@ export class FaceDetection {
       return { x: y, y: 1 - x };
     }
     return { x, y };
+  }
+
+  /** Canvas position of a normalized point, as the frame was drawn. */
+  _toCanvas(normX: number, normY: number, width: number, height: number) {
+    const metrics = this.frameMetrics;
+    if (metrics?.canvasWidth === width && metrics.canvasHeight === height)
+      return mapNormToCanvas(normX, normY, metrics);
+    const point = this._mapPoint(normX, normY);
+    return { x: point.x * width, y: point.y * height };
   }
 
   _applyVisualMode(value: unknown) {
@@ -332,34 +299,95 @@ export class FaceDetection {
     return bestFace;
   }
 
+  /**
+   * Smooth the jitter of a still face, follow a moving one. A fixed smoothing
+   * made the box trail behind whenever the head moved.
+   */
   _stabilizeFace(
     face: FaceMeasurement,
     prevFace: TrackedFace | null,
     now: number,
+    capturedTs = now,
   ): TrackedFace {
-    let stabilized = { ...face };
-
-    if (prevFace) {
-      const keep = this.boxSmoothing;
-      const take = 1 - keep;
-      stabilized = {
-        ...face,
-        minX: prevFace.minX * keep + face.minX * take,
-        maxX: prevFace.maxX * keep + face.maxX * take,
-        minY: prevFace.minY * keep + face.minY * take,
-        maxY: prevFace.maxY * keep + face.maxY * take,
-      };
-      stabilized.width = Math.max(0.0001, stabilized.maxX - stabilized.minX);
-      stabilized.height = Math.max(0.0001, stabilized.maxY - stabilized.minY);
-      stabilized.centerX = stabilized.minX + stabilized.width / 2;
-      stabilized.centerY = stabilized.minY + stabilized.height / 2;
-    }
-
-    return {
-      ...stabilized,
+    const tracked = {
       id: prevFace ? prevFace.id : this._nextFaceId++,
       lastSeenTs: now,
       missedFrames: 0,
+      rawX: face.centerX,
+      rawY: face.centerY,
+      capturedTs,
+      velocityX: 0,
+      velocityY: 0,
+    };
+    if (!prevFace) return { ...face, ...tracked };
+
+    const size = Math.max(face.width, face.height);
+    const motion =
+      Math.max(
+        Math.abs(face.minX - prevFace.minX),
+        Math.abs(face.maxX - prevFace.maxX),
+        Math.abs(face.minY - prevFace.minY),
+        Math.abs(face.maxY - prevFace.maxY),
+      ) / size;
+    const keep = this.boxSmoothing * Math.max(0, 1 - motion / FAST_RATIO);
+    const mix = (previous: number, next: number) =>
+      previous * keep + next * (1 - keep);
+
+    const elapsed = capturedTs - prevFace.capturedTs;
+    if (elapsed > 0 && elapsed < 500) {
+      const velocity = (previous: number, from: number, to: number) => {
+        const delta = to - from;
+        const moved = Math.sign(delta) * Math.max(0, Math.abs(delta) - still);
+        return (previous + moved / elapsed) / 2;
+      };
+      const still = size * STILL_RATIO;
+      tracked.velocityX = velocity(
+        prevFace.velocityX,
+        prevFace.rawX,
+        face.centerX,
+      );
+      tracked.velocityY = velocity(
+        prevFace.velocityY,
+        prevFace.rawY,
+        face.centerY,
+      );
+    }
+
+    const minX = mix(prevFace.minX, face.minX);
+    const maxX = mix(prevFace.maxX, face.maxX);
+    const minY = mix(prevFace.minY, face.minY);
+    const maxY = mix(prevFace.maxY, face.maxY);
+    const width = Math.max(0.0001, maxX - minX);
+    const height = Math.max(0.0001, maxY - minY);
+    return {
+      ...face,
+      minX,
+      maxX,
+      minY,
+      maxY,
+      width,
+      height,
+      centerX: minX + width / 2,
+      centerY: minY + height / 2,
+      ...tracked,
+    };
+  }
+
+  /**
+   * Where the face is by now: results describe a frame from some tens of
+   * milliseconds ago, and the preview draws several frames per result.
+   */
+  _leadFace(face: TrackedFace, now: number): FaceMeasurement {
+    const lead = Math.max(0, Math.min(MAX_LEAD_MS, now - face.capturedTs));
+    const dx = face.velocityX * lead;
+    const dy = face.velocityY * lead;
+    if (dx === 0 && dy === 0) return face;
+    return {
+      ...face,
+      minX: face.minX + dx,
+      maxX: face.maxX + dx,
+      minY: face.minY + dy,
+      maxY: face.maxY + dy,
     };
   }
 
@@ -456,44 +484,35 @@ export class FaceDetection {
     canvasHeight: number,
     paddingPercent = this.censorPaddingPercent,
   ) {
-    const metrics = this.frameMetrics;
-    let x1: number, y1: number, x2: number, y2: number;
-    if (
-      metrics &&
-      metrics.canvasWidth === canvasWidth &&
-      metrics.canvasHeight === canvasHeight
-    ) {
-      const p1 = mapNormToCanvas(face.minX, face.minY, metrics);
-      const p2 = mapNormToCanvas(face.maxX, face.maxY, metrics);
-      x1 = p1.x;
-      y1 = p1.y;
-      x2 = p2.x;
-      y2 = p2.y;
-    } else {
-      const p1 = this._mapPoint(face.minX, face.minY);
-      const p2 = this._mapPoint(face.maxX, face.maxY);
-      x1 = p1.x * canvasWidth;
-      y1 = p1.y * canvasHeight;
-      x2 = p2.x * canvasWidth;
-      y2 = p2.y * canvasHeight;
-    }
+    const { x: x1, y: y1 } = this._toCanvas(
+      face.minX,
+      face.minY,
+      canvasWidth,
+      canvasHeight,
+    );
+    const { x: x2, y: y2 } = this._toCanvas(
+      face.maxX,
+      face.maxY,
+      canvasWidth,
+      canvasHeight,
+    );
+    const faceWidth = Math.abs(x2 - x1);
+    const faceHeight = Math.abs(y2 - y1);
+    if (faceWidth < 2 || faceHeight < 2) return null;
 
-    const fx = Math.max(0, Math.min(x1, x2));
-    const fy = Math.max(0, Math.min(y1, y2));
-    const fw = Math.abs(x2 - x1);
-    const fh = Math.abs(y2 - y1);
-    if (fw < 2 || fh < 2) return null;
-
+    // Pad the whole face first and clip last: a face leaving the frame keeps
+    // its real edges instead of sliding back in.
     const padRatio = Math.max(0, paddingPercent) / 100;
-    const padX = Math.round(fw * padRatio);
-    const padY = Math.round(fh * padRatio * 1.12);
-    const px = Math.max(0, fx - padX);
-    const py = Math.max(0, fy - padY);
-    const pw = Math.min(canvasWidth - px, fw + padX * 2);
-    const ph = Math.min(canvasHeight - py, fh + padY * 2);
-
-    if (pw < 2 || ph < 2) return null;
-    return { x: px, y: py, width: pw, height: ph };
+    const padX = Math.round(faceWidth * padRatio);
+    const padY = Math.round(faceHeight * padRatio * 1.12);
+    const left = Math.max(0, Math.min(x1, x2) - padX);
+    const top = Math.max(0, Math.min(y1, y2) - padY);
+    const right = Math.min(canvasWidth, Math.max(x1, x2) + padX);
+    const bottom = Math.min(canvasHeight, Math.max(y1, y2) + padY);
+    const width = right - left;
+    const height = bottom - top;
+    if (width < 2 || height < 2) return null;
+    return { x: left, y: top, width, height };
   }
 
   _pixelateRegion(
@@ -577,41 +596,14 @@ export class FaceDetection {
     video: HTMLVideoElement,
     renderProfile: DetectorRenderProfile | null = null,
   ) {
-    if (
-      this.ready &&
-      this.faceMesh &&
-      !this._processing &&
-      video &&
-      video.readyState >= 2
-    ) {
-      const now = performance.now();
-      const processIntervalMs = adaptiveInferenceInterval(
-        Math.max(
-          0,
-          Math.round(
-            renderProfile?.detectorIntervalMs ??
-              renderProfile?.detectorInterval ??
-              this.processIntervalMs,
-          ),
-        ),
-        this._inferenceMs,
+    // Export analyzes each frame before rendering it.
+    const exact = renderProfile?.quality === 'best';
+    if (!exact) {
+      this.analyzer.offer(
+        video,
+        renderProfile?.detectorIntervalMs ?? this.processIntervalMs,
+        renderProfile,
       );
-      if (
-        processIntervalMs === 0 ||
-        now - this._lastProcessTs >= processIntervalMs
-      ) {
-        this._lastProcessTs = now;
-        this._processing = true;
-        this._inferenceStartTs = performance.now();
-        perfDev.count('faceInferences');
-        const maxEdge = renderProfile?.faceAnalysisMaxEdge || 640;
-        const analysisFrame = prepareFaceMeshInput(video, this._analysisFrame, {
-          maxEdge,
-        });
-        this.faceMesh.send({ image: analysisFrame || video }).catch(() => {
-          this._processing = false;
-        });
-      }
     }
 
     const w = canvas.width;
@@ -620,8 +612,14 @@ export class FaceDetection {
       ? this.censorPaddingPercent
       : 8;
 
+    const now = performance.now();
     for (const face of this._faces) {
-      const rect = this._getFaceRect(face, w, h, rectPadding);
+      const rect = this._getFaceRect(
+        exact ? face : this._leadFace(face, now),
+        w,
+        h,
+        rectPadding,
+      );
       if (!rect) continue;
 
       if (this._isPixelVisualMode() && !renderProfile?.overlayOnly) {
@@ -636,10 +634,8 @@ export class FaceDetection {
       if (this.showLandmarks && face.landmarks) {
         ctx.fillStyle = 'rgba(229,57,53,0.4)';
         for (const lm of face.landmarks) {
-          const p = this._mapPoint(lm.x, lm.y);
-          const lx = p.x * w;
-          const ly = p.y * h;
-          ctx.fillRect(Math.round(lx), Math.round(ly), 1, 1);
+          const p = this._toCanvas(lm.x, lm.y, w, h);
+          ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
         }
       }
     }
@@ -680,7 +676,7 @@ export class FaceDetection {
     if (config.showLandmarks != null) this.showLandmarks = config.showLandmarks;
     if (config.maxFaces != null) {
       this.maxFaces = config.maxFaces;
-      this._syncMaxFaces();
+      this.analyzer.setMaxFaces(this.maxFaces);
     }
     if (config.processIntervalMs != null) {
       this.processIntervalMs = Math.max(

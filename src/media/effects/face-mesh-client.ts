@@ -1,13 +1,20 @@
-import { MEDIAPIPE_FACE_MESH_BASE_URL } from '../../domain/constants.ts';
-import type {
-  FaceMesh,
-  FaceMeshOptions,
-  FaceMeshRequest,
-  FaceMeshResults,
-  FaceMeshSettings,
-  FaceMeshWorkerRequest,
-  FaceMeshWorkerResponse,
+import {
+  unpackLandmarks,
+  type FaceMesh,
+  type FaceMeshOptions,
+  type FaceMeshRequest,
+  type FaceMeshResults,
+  type FaceMeshSettings,
+  type FaceMeshWorkerRequest,
+  type FaceMeshWorkerResponse,
 } from '../../workers/face-mesh-protocol.ts';
+import { MEDIAPIPE_FACE_MESH_BASE_URL } from '../../domain/constants.ts';
+import {
+  ensureFaceMeshLoaded,
+  faceMeshFileUrl,
+  faceMeshFileUrls,
+  isFaceMeshLoaded,
+} from '../face-mesh-loader.ts';
 
 type FaceSource = HTMLVideoElement | HTMLCanvasElement;
 
@@ -17,8 +24,8 @@ export interface FaceFrameBuffer {
 }
 
 const environment = globalThis as typeof globalThis & {
+  /** Set to false to keep inference on the page, e.g. to compare both. */
   HATEWEBCAM_FACE_MESH_WORKER?: boolean;
-  HATEWEBCAM_MEDIAPIPE_FACE_MESH_BASE_URL?: string;
   FaceMesh?: new (options: FaceMeshOptions) => FaceMesh<FaceSource>;
 };
 
@@ -27,8 +34,22 @@ function mainThreadMesh(options: FaceMeshOptions): FaceMesh<FaceSource> {
   return new environment.FaceMesh(options);
 }
 
-export function isFaceMeshLoaded() {
-  return typeof environment.FaceMesh === 'function';
+function canUseWorker(): boolean {
+  return (
+    environment.HATEWEBCAM_FACE_MESH_WORKER !== false &&
+    typeof Worker !== 'undefined' &&
+    typeof OffscreenCanvas !== 'undefined' &&
+    typeof createImageBitmap === 'function'
+  );
+}
+
+/** Load whatever this browser needs before a mesh can be created. */
+export async function prepareFaceMeshRuntime(): Promise<void> {
+  if (!canUseWorker()) await ensureFaceMeshLoaded();
+}
+
+export function isFaceMeshAvailable(): boolean {
+  return canUseWorker() || isFaceMeshLoaded();
 }
 
 function getFrameSize(source: FaceSource) {
@@ -71,34 +92,12 @@ export function prepareFaceMeshInput(
   return state.canvas;
 }
 
-// FaceMesh.send() returns a Promise, but its WASM work still blocks the thread
-// that owns the instance. A classic-worker port exists in face-mesh-worker.ts,
-// but this vendored FaceMesh build leaves its GL context undefined in workers
-// (`Cannot read properties of undefined (reading 'canvas')`). Keep the API
-// seam so we can switch backends later without touching detectors again.
+// FaceMesh.send() returns a Promise, but its WASM work blocks the thread that
+// owns the instance, so it runs in a worker wherever the browser allows it.
 export function createFaceMesh(
-  options?: FaceMeshOptions,
+  options: FaceMeshOptions = { locateFile: faceMeshFileUrl },
 ): FaceMesh<FaceSource> {
-  if (!options) {
-    const base =
-      environment.HATEWEBCAM_MEDIAPIPE_FACE_MESH_BASE_URL ||
-      MEDIAPIPE_FACE_MESH_BASE_URL;
-    options = { locateFile: (file) => `${base}/${file}` };
-  }
-  if (environment.HATEWEBCAM_FACE_MESH_WORKER === true) {
-    if (
-      typeof Worker !== 'undefined' &&
-      typeof OffscreenCanvas !== 'undefined' &&
-      typeof createImageBitmap === 'function'
-    ) {
-      try {
-        return new FaceMeshClient(options);
-      } catch {
-        // Fall through to the main-thread implementation.
-      }
-    }
-  }
-  return mainThreadMesh(options);
+  return canUseWorker() ? new FaceMeshClient(options) : mainThreadMesh(options);
 }
 
 /**
@@ -112,6 +111,11 @@ export const FACE_MESH_SETTINGS: Readonly<FaceMeshSettings> = Object.freeze({
   refineLandmarks: true,
   minDetectionConfidence: 0.5,
   minTrackingConfidence: 0.5,
+  // WASM SIMD instead of WebGL shaders. It starts in a fraction of the time
+  // (shaders take seconds to compile on phones, and some GPU drivers never
+  // return a result), is as fast once running, and leaves the GPU to the
+  // preview. See PERF.md.
+  useCpuInference: true,
 });
 
 export interface PooledFaceMesh {
@@ -119,13 +123,16 @@ export interface PooledFaceMesh {
   ready: Promise<void>;
 }
 
-// Initializing FaceMesh downloads ~10 MB and compiles WASM on the main thread
-// (over a second of frozen UI on a phone). A released instance waits here so
-// turning a detector off and on again is instant; it is closed after a while
+// Initializing FaceMesh compiles ~6 MB of WASM. A released instance waits here
+// so turning a detector off and on again is instant; it is closed after a while
 // to give the memory back.
 const IDLE_CLOSE_MS = 90_000;
 /** A graph that has not come up by now is stuck, not slow. */
-export const MESH_INIT_TIMEOUT_MS = 40_000;
+export const MESH_INIT_TIMEOUT_MS = 60_000;
+/** Limit for each way of starting, so a stuck one leaves time for the next. */
+const WORKER_INIT_TIMEOUT_MS = 20_000;
+/** The worker reports its own stuck frames; this covers a dead worker. */
+const WORKER_REPLY_TIMEOUT_MS = 12_000;
 let idleMesh: {
   entry: PooledFaceMesh;
   timer: ReturnType<typeof setTimeout>;
@@ -200,174 +207,222 @@ export function disposeIdleFaceMesh() {
 }
 
 /**
- * Minimum gap between inferences. FaceMesh blocks the main thread while it
- * runs, so a slow device gets at most a third of each frame budget for it;
- * smoothing on the boxes hides the lower detection rate.
+ * Minimum gap between inferences. On the page FaceMesh blocks rendering while
+ * it runs, so a slow device gives it at most a third of the time. In a worker
+ * it costs the preview nothing and only waits for the previous result.
  */
 export function adaptiveInferenceInterval(
   configuredMs: number,
   lastInferenceMs: number,
+  blocking = true,
 ) {
-  if (configuredMs === 0) return 0;
+  if (configuredMs === 0 || !blocking) return configuredMs;
   return Math.max(configuredMs, Math.min(400, Math.round(lastInferenceMs * 2)));
 }
 
+/** Where the model runs. Tried in order until one works. */
+type MeshHost = 'worker' | 'page';
+
+/**
+ * FaceMesh in a worker, or on the page where that fails. send() recovers from
+ * later failures (GL context lost while the phone slept, a stuck graph) and
+ * only rejects when nothing is left to try.
+ */
 export class FaceMeshClient implements FaceMesh<FaceSource> {
   private readonly settings: FaceMeshSettings = {};
   private callback: (results: FaceMeshResults) => void = () => {};
   private readonly pending = new Map<
     number,
-    {
-      resolve: (results: FaceMeshResults) => void;
-      reject: (error: Error) => void;
-    }
+    { resolve(faces: Float32Array[]): void; reject(error: Error): void }
   >();
   private sequence = 0;
   private closed = false;
   private sending = false;
-  private worker: Worker | null;
-  private fallback: FaceMesh<FaceSource> | null = null;
+  private worker: Worker | null = null;
+  private page: FaceMesh<FaceSource> | null = null;
+  private readonly hosts: MeshHost[] = ['worker', 'page'];
   private initialization: Promise<void> | null = null;
+  private contextRestarts = 0;
 
-  constructor(private readonly options: FaceMeshOptions) {
+  constructor(private readonly options: FaceMeshOptions) {}
+
+  get blocking() {
+    return this.page !== null;
+  }
+
+  private openWorker(): Worker {
     const worker = new Worker(
       new URL('../../workers/face-mesh-worker.ts', import.meta.url),
     );
-    this.worker = worker;
     worker.onmessage = ({ data }: MessageEvent<FaceMeshWorkerResponse>) => {
       const request = this.pending.get(data.id);
       if (!request) return;
       this.pending.delete(data.id);
       if ('error' in data) request.reject(new Error(data.error));
-      else request.resolve(data.results);
+      else request.resolve(data.faces);
     };
-    worker.onerror = (event) => {
-      for (const request of this.pending.values()) {
-        request.reject(new Error(event.message || 'face_worker_failed'));
-      }
-      this.pending.clear();
-    };
+    worker.onerror = (event) =>
+      this.rejectPending(event.message || 'face_worker_failed');
+    return worker;
   }
 
-  private request(
-    message: FaceMeshRequest,
-    transfer: Transferable[] = [],
-  ): Promise<FaceMeshResults> {
-    const worker = this.worker;
-    if (this.closed || !worker)
-      return Promise.reject(new Error('face_mesh_closed'));
-    return new Promise((resolve, reject) => {
-      const id = ++this.sequence;
-      this.pending.set(id, { resolve, reject });
-      try {
-        worker.postMessage(
-          { id, ...message } satisfies FaceMeshWorkerRequest,
-          transfer,
-        );
-      } catch (error) {
-        this.pending.delete(id);
-        reject(error);
-      }
-    });
+  private rejectPending(message: string) {
+    for (const request of this.pending.values())
+      request.reject(new Error(message));
+    this.pending.clear();
   }
 
-  setOptions(settings: FaceMeshSettings) {
-    Object.assign(this.settings, settings);
-    this.fallback?.setOptions(settings);
-  }
-
-  onResults(callback: (results: FaceMeshResults) => void) {
-    this.callback = callback;
-    this.fallback?.onResults(callback);
-  }
-
-  initialize() {
-    if (!this.initialization) {
-      const baseUrl = new URL(this.options.locateFile(''), document.baseURI)
-        .href;
-      this.initialization = this.request({ type: 'init', baseUrl }).then(
-        () => {},
-        async (error: unknown) => {
-          await this.enableFallback(error);
-        },
-      );
-    }
-    return this.initialization;
-  }
-
-  private async enableFallback(reason: unknown): Promise<FaceMesh<FaceSource>> {
-    if (this.closed) throw reason || new Error('face_mesh_closed');
-    if (this.fallback) return this.fallback;
+  private stopWorker(reason: string) {
     try {
       this.worker?.terminate();
     } catch {
       // Worker may already be dead after a GL/init failure.
     }
     this.worker = null;
-    this.fallback = mainThreadMesh(this.options);
-    this.fallback.setOptions(this.settings);
-    this.fallback.onResults(this.callback);
-    await this.fallback.initialize();
-    return this.fallback;
+    this.rejectPending(reason);
+  }
+
+  private request(
+    message: FaceMeshRequest,
+    timeoutMs: number,
+    transfer: Transferable[] = [],
+  ): Promise<Float32Array[]> {
+    const worker = this.worker;
+    if (this.closed || !worker)
+      return Promise.reject(new Error('face_mesh_closed'));
+    const id = ++this.sequence;
+    return withTimeout(
+      new Promise<Float32Array[]>((resolve, reject) => {
+        this.pending.set(id, { resolve, reject });
+        worker.postMessage(
+          { id, ...message } satisfies FaceMeshWorkerRequest,
+          transfer,
+        );
+      }),
+      timeoutMs,
+      'face_worker_timeout',
+    ).finally(() => this.pending.delete(id));
+  }
+
+  setOptions(settings: FaceMeshSettings) {
+    Object.assign(this.settings, settings);
+    this.page?.setOptions(settings);
+  }
+
+  onResults(callback: (results: FaceMeshResults) => void) {
+    this.callback = callback;
+    this.page?.onResults(callback);
+  }
+
+  initialize() {
+    return (this.initialization ??= this.start());
+  }
+
+  private async start(): Promise<void> {
+    let failure: unknown = new Error('face_mesh_unavailable');
+    while (this.hosts.length > 0) {
+      if (this.closed) throw new Error('face_mesh_closed');
+      const host = this.hosts[0];
+      try {
+        if (host === 'worker') await this.startWorker();
+        else await this.startPage();
+        return;
+      } catch (error) {
+        if (this.closed) throw error;
+        failure = error;
+        console.warn(`FaceMesh: no funciona en ${host}.`, error);
+        this.stopWorker('face_worker_failed');
+        this.hosts.shift();
+      }
+    }
+    throw failure;
+  }
+
+  private async startWorker() {
+    this.worker = this.openWorker();
+    const absolute = (url: string) => new URL(url, document.baseURI).href;
+    await this.request(
+      {
+        type: 'init',
+        files: faceMeshFileUrls(),
+        baseUrl: absolute(`${MEDIAPIPE_FACE_MESH_BASE_URL}/`),
+        settings: this.settings,
+      },
+      WORKER_INIT_TIMEOUT_MS,
+    );
+  }
+
+  private async startPage() {
+    await ensureFaceMeshLoaded();
+    const mesh = mainThreadMesh(this.options);
+    mesh.setOptions(this.settings);
+    await mesh.initialize();
+    // The graph only starts with its first frame; see the worker.
+    const warm = document.createElement('canvas');
+    warm.width = warm.height = 64;
+    warm.getContext('2d')?.fillRect(0, 0, 64, 64);
+    mesh.onResults(() => {});
+    await mesh.send({ image: warm });
+    mesh.onResults(this.callback);
+    if (this.closed) {
+      closeQuietly(mesh);
+      throw new Error('face_mesh_closed');
+    }
+    this.page = mesh;
+  }
+
+  private recover(error: unknown) {
+    const contextLost =
+      error instanceof Error && error.message === 'face_mesh_context_lost';
+    console.warn('FaceMesh: se reinicia el detector.', error);
+    this.stopWorker('face_worker_failed');
+    // A phone drops GL contexts in the background: the worker works again
+    // on return. Repeated losses mean it does not.
+    if (!contextLost || ++this.contextRestarts > 3) this.hosts.shift();
+    this.initialization = null;
+    return this.initialize();
   }
 
   async send({ image }: { image: FaceSource }) {
     if (this.sending || this.closed) return;
     this.sending = true;
-    let bitmap: ImageBitmap | null = null;
     try {
       await this.initialize();
-      if (this.closed) return;
-      if (this.fallback) return await this.fallback.send({ image });
-      const maxEdge = 640;
-      const { width, height } = getFrameSize(image);
-      const scale =
-        width > 0 && height > 0
-          ? Math.min(1, maxEdge / Math.max(width, height))
-          : 1;
-      try {
-        bitmap =
-          scale < 1
-            ? await createImageBitmap(image, {
-                resizeWidth: Math.max(1, Math.round(width * scale)),
-                resizeHeight: Math.max(1, Math.round(height * scale)),
-                resizeQuality: 'low',
-              })
-            : await createImageBitmap(image);
-      } catch {
-        bitmap = await createImageBitmap(image);
+      while (!this.closed) {
+        if (this.page) return await this.page.send({ image });
+        const bitmap = await createImageBitmap(image);
+        try {
+          const faces = await this.request(
+            {
+              type: 'analyze',
+              bitmap,
+              settings: { ...this.settings },
+            },
+            WORKER_REPLY_TIMEOUT_MS,
+            [bitmap],
+          );
+          if (!this.closed)
+            this.callback({ multiFaceLandmarks: unpackLandmarks(faces) });
+          return;
+        } catch (error) {
+          if (this.closed) return;
+          await this.recover(error);
+        } finally {
+          bitmap.close();
+        }
       }
-      if (this.closed) return;
-      let result: FaceMeshResults;
-      try {
-        result = await this.request(
-          { type: 'analyze', bitmap, settings: { ...this.settings } },
-          [bitmap],
-        );
-      } catch (error) {
-        const fallback = await this.enableFallback(error);
-        if (this.closed) return;
-        return await fallback.send({ image });
-      }
-      if (!this.closed) this.callback(result);
+    } catch (error) {
+      if (!this.closed) throw error;
     } finally {
-      bitmap?.close?.();
       this.sending = false;
     }
   }
 
   close() {
     this.closed = true;
-    try {
-      this.worker?.terminate();
-    } catch {
-      // ignore
-    }
-    this.worker = null;
-    for (const request of this.pending.values()) {
-      request.reject(new Error('face_mesh_closed'));
-    }
-    this.pending.clear();
-    return this.fallback?.close();
+    this.stopWorker('face_mesh_closed');
+    const page = this.page;
+    this.page = null;
+    return page?.close();
   }
 }

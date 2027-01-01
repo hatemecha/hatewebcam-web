@@ -94,7 +94,35 @@ export class WebcamCamera {
   private deviceCount = 0;
   preferredDeviceId: string | null = null;
 
-  constructor(private readonly host: WebcamCameraHost) {}
+  private lastRecovery = -Infinity;
+
+  constructor(private readonly host: WebcamCameraHost) {
+    this.manager.onLost = () => {
+      // In the background there is nothing to show: `recover` runs on return.
+      if (document.visibilityState !== 'hidden') void this.recover();
+    };
+  }
+
+  /** Bring the picture back after the phone paused or closed the camera. */
+  async recover() {
+    if (!this.host.isRunning || this.host.sourceMode !== 'camera') return;
+    if (this.manager.resume()) return;
+    const now = performance.now();
+    const keepsFailing = now - this.lastRecovery < 3000;
+    this.lastRecovery = now;
+    this.stop();
+    this.host.isRunning = false;
+    this.host.renderer.cancelRenderLoop();
+    if (!keepsFailing) {
+      await this.toggleCamera(true);
+      return;
+    }
+    // Another app holds the camera: ask instead of fighting over it.
+    const error = new DOMException('Camera lost', 'NotReadableError');
+    this.setCameraState(classifyCameraError(error), error, { focus: true });
+    this.updatePreviewPlaceholder();
+    this.host.capture.updateCaptureButtons();
+  }
 
   stop() {
     this.request += 1;

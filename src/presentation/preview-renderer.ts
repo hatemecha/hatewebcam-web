@@ -77,7 +77,12 @@ export class PreviewRenderer {
   private _webglAppliedAdvancedLook = false;
   private effectsOnlyAnalysisCanvas: HTMLCanvasElement | null = null;
   private effectsOnlyAnalysisCtx: CanvasRenderingContext2D | null = null;
-  private readonly nextFrame = () => this.renderLoop();
+  private videoFrames: 'unproven' | 'work' | 'stalled' = 'unproven';
+  private stallTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly nextFrame = () => {
+    if (this.animFrameType === 'video') this.videoFrames = 'work';
+    this.renderLoop();
+  };
 
   constructor(private readonly host: PreviewRenderHost) {}
 
@@ -257,15 +262,37 @@ export class PreviewRenderer {
     )
       return;
     const useVideoFrame =
+      this.videoFrames !== 'stalled' &&
       typeof this.host.videoEl.requestVideoFrameCallback === 'function' &&
       !(this.host.sourceMode === 'video' && this.host.videoEl.paused);
     this.animFrameType = useVideoFrame ? 'video' : 'animation';
     this.animFrameId = useVideoFrame
       ? this.host.videoEl.requestVideoFrameCallback(this.nextFrame)
       : requestAnimationFrame(this.nextFrame);
+    clearTimeout(this.stallTimer);
+    if (useVideoFrame && this.videoFrames === 'unproven')
+      this.stallTimer = setTimeout(() => this.checkVideoFrames(), 1200);
+  }
+
+  /**
+   * Some WebKit builds never deliver video frame callbacks for a camera. The
+   * picture would stay frozen, so draw on every screen refresh instead.
+   */
+  private checkVideoFrames() {
+    if (this.animFrameType !== 'video' || this.videoFrames !== 'unproven')
+      return;
+    const { videoEl } = this.host;
+    if (videoEl.paused || videoEl.readyState < 2) {
+      this.stallTimer = setTimeout(() => this.checkVideoFrames(), 1200);
+      return;
+    }
+    this.cancelRenderLoop();
+    this.videoFrames = 'stalled';
+    this.scheduleRenderLoop();
   }
 
   cancelRenderLoop() {
+    clearTimeout(this.stallTimer);
     if (this.animFrameId == null) return;
     if (
       this.animFrameType !== 'animation' &&

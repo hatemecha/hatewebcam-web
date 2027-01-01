@@ -34,7 +34,8 @@ Run one browser spec with `npx playwright test tests/browser/app-smoke.spec.mjs`
 - `vite.config.mjs` uses `base: './'` so the same build works locally and under the GitHub Pages subpath. Keep asset URLs relative.
 - Persisted state uses `localStorage` keys `hatewebcam_config` and `hatewebcam_profiles`. Settings migrations are one-shot flags in `src/domain/webcam-settings.ts` (e.g. `forceMirrorDefaultV4`); add a new flag instead of silently changing existing defaults.
 - `subject-worker.ts` and `blob-tracking-worker.ts` are module workers. `src/workers/face-mesh-worker.ts` builds as a classic worker. Keep the worker URLs inline in their constructors so Vite bundles them, and update both endpoints of each typed protocol together.
-- Face Mesh runs on the main thread by default. `globalThis.HATEWEBCAM_FACE_MESH_WORKER === true` enables the classic worker path, which falls back to the main thread if the vendored Face Mesh build cannot initialize its GL context.
+- Face Mesh runs in the classic worker by default, with CPU (XNNPACK SIMD) inference. The vendored build never assigns its GL context inside a worker, so `face-mesh-worker.ts` attaches it (`attachGlContext`); without that every frame fails. If the worker cannot start, `FaceMeshClient` falls back to the main thread. `globalThis.HATEWEBCAM_FACE_MESH_WORKER === false` forces the main thread. That worker may only use type-only imports: Vite does not bundle classic workers in dev.
+- Caras and Pestañeos feed frames through `face-analyzer.ts` and share one mesh. Eye opening must be measured with the frame aspect ratio: landmarks are normalized per axis.
 - `src/media/visual-fx/` is a six-pass WebGL feedback pipeline. Read `docs/visual-fx.md` before changing it; project schema is v2, Visual FX config is v4, and topology/state-reset behavior is contractual.
 
 ## Testing and conventions

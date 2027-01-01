@@ -11,10 +11,9 @@ import {
   STORAGE_KEY,
   type DEFAULT_QUICK_DETECTOR_SETTINGS,
 } from '../domain/constants.ts';
-import {
-  ensureFaceMeshLoaded,
-  fetchFaceMeshAssets,
-} from './face-mesh-loader.ts';
+import { prepareFaceMeshRuntime } from './effects/face-mesh-client.ts';
+import { fetchFaceMeshAssets } from './face-mesh-loader.ts';
+import type { RenderProfile } from './render-engine.ts';
 import { hideStatusLater, showStatus } from '../presentation/feedback.ts';
 import type { SettingsStore } from '../app/settings-store.ts';
 
@@ -104,6 +103,9 @@ export class Detectors {
         this.blob = new BlobTracking();
         const saved = this.saved().blob;
         if (saved) this.blob.setConfig(saved);
+        // Look for the color the controls show until another one is picked.
+        if (this.blob.matchesAnyColor)
+          this.blob.setColorFromHex(this.blob.targetColor);
         this.blob.boxColor = this.host.quickDetectorSettings.blobBoxColor;
         this.host.camera.applyDetectorPerformanceProfile();
         this.manager.addEffect(this.blob);
@@ -147,7 +149,7 @@ export class Detectors {
         this.host.preferences.publishWebcamPanel();
       }, download.signal);
       if (!current()) return false;
-      await ensureFaceMeshLoaded();
+      await prepareFaceMeshRuntime();
       if (!current()) return false;
       this.enableFaceEffect(type);
       // Stay busy until the model can analyze frames, so the control shows
@@ -163,19 +165,7 @@ export class Detectors {
       return true;
     } catch (error) {
       if (request === this.faceRequests[type] && !download.signal.aborted) {
-        console.error('No se pudo cargar MediaPipe Face Mesh:', error);
-        if (!quiet) {
-          showStatus(
-            this.host.captureStatus,
-            type === 'face'
-              ? 'No se pudo cargar el detector de caras'
-              : 'No se pudo cargar el detector de pestañeos',
-            'error',
-          );
-          hideStatusLater(this.host.captureStatus, 6000);
-        }
-        this.enabled[type] = false;
-        this.remove(type);
+        this.reportFailure(type, error, quiet);
       }
       return false;
     } finally {
@@ -188,10 +178,56 @@ export class Detectors {
     }
   }
 
+  private reportFailure(
+    type: MeshDetector,
+    error: unknown,
+    quiet = false,
+  ): void {
+    console.error('No se pudo cargar MediaPipe Face Mesh:', error);
+    if (!quiet) {
+      showStatus(
+        this.host.captureStatus,
+        type === 'face'
+          ? 'No se pudo cargar el detector de caras'
+          : 'No se pudo cargar el detector de pestañeos',
+        'error',
+      );
+      hideStatusLater(this.host.captureStatus, 6000);
+    }
+    this.enabled[type] = false;
+    this.remove(type);
+  }
+
+  /** A running detector broke for good: switch it off and say so. */
+  private stopBroken(type: MeshDetector, error: unknown): void {
+    this.faceRequests[type] += 1;
+    this.loading[type] = false;
+    this.reportFailure(type, error);
+    if (type === 'face') this.blink?.setLandmarkSource(null);
+    this.host.preferences.publishWebcamPanel();
+    this.updateInfo(true);
+  }
+
+  /**
+   * Analyze exactly the frame the video shows now. Export calls this before
+   * rendering it, so boxes and blur land on the frame they belong to.
+   */
+  async analyzeFrame(
+    video: HTMLVideoElement,
+    profile: RenderProfile,
+  ): Promise<void> {
+    await this.face?.analyze(video, profile);
+    await this.blink?.analyze(video, profile);
+  }
+
   private enableFaceEffect(type: 'face' | 'blink'): void {
     if (type === 'face') {
       if (!this.face) {
+        // Hand over the running mesh instead of starting a second one.
+        this.blink?.releaseMesh();
         this.face = new FaceDetection();
+        this.face.onFailure = (error) => this.stopBroken('face', error);
+        this.blink?.setLandmarkSource(this.face);
         const saved = this.saved().face;
         if (saved) this.face.setConfig(saved);
         this.host.preferences.applyQuickDetectorSettingsToEffects();
@@ -203,6 +239,7 @@ export class Detectors {
     } else {
       if (!this.blink) {
         this.blink = new BlinkDetection({ landmarkSource: this.face });
+        this.blink.onFailure = (error) => this.stopBroken('blink', error);
         const saved = this.saved().blink;
         if (saved) this.blink.setConfig(saved);
         this.host.camera.applyDetectorPerformanceProfile();

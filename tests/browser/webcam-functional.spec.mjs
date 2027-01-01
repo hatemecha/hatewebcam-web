@@ -471,8 +471,19 @@ test.describe('phone camera', () => {
   }
 
   // Left half red, right half blue: tells a mirrored frame from a plain one.
-  async function installSplitCamera(page) {
-    await page.addInitScript(() => {
+  const splitScene = [
+    ['#ff0000', 0, 0, 320, 480],
+    ['#0000ff', 320, 0, 320, 480],
+  ];
+  // A dull red object and a blue one in front of a grey wall.
+  const objectsScene = [
+    ['#8c8c8c', 0, 0, 640, 480],
+    ['#b42d32', 250, 120, 60, 80],
+    ['#2850be', 330, 240, 60, 80],
+  ];
+
+  async function installPaintedCamera(page, scene) {
+    await page.addInitScript((rects) => {
       const mediaDevices = navigator.mediaDevices;
       mediaDevices.getUserMedia = async () => {
         const canvas = document.createElement('canvas');
@@ -483,16 +494,16 @@ test.describe('phone camera', () => {
         document.documentElement.appendChild(canvas);
         const ctx = canvas.getContext('2d');
         const paint = () => {
-          ctx.fillStyle = '#ff0000';
-          ctx.fillRect(0, 0, 320, 480);
-          ctx.fillStyle = '#0000ff';
-          ctx.fillRect(320, 0, 320, 480);
+          for (const [color, ...rect] of rects) {
+            ctx.fillStyle = color;
+            ctx.fillRect(...rect);
+          }
         };
         paint();
         setInterval(paint, 40);
         return canvas.captureStream(25);
       };
-    });
+    }, scene);
   }
 
   const leftEdgeColor = (page, selector) =>
@@ -513,7 +524,7 @@ test.describe('phone camera', () => {
   test('the selfie preview shows the camera as is until the mirror is turned on', async ({
     page,
   }) => {
-    await installSplitCamera(page);
+    await installPaintedCamera(page, splitScene);
     await openPhoneCamera(page);
     const mirror = page.locator('#btnMobileMirror');
     await expect(mirror).toHaveAttribute('aria-pressed', 'false');
@@ -576,7 +587,7 @@ test.describe('phone camera', () => {
   test('a landscape camera fills the portrait preview without turning', async ({
     page,
   }) => {
-    await installSplitCamera(page);
+    await installPaintedCamera(page, splitScene);
     await openPhoneCamera(page);
     const size = await page
       .locator('#previewCanvas')
@@ -636,6 +647,98 @@ test.describe('phone camera', () => {
     );
     await page.keyboard.press('Escape');
     await expect(page.locator('#mobileFxPanel')).toBeHidden();
+  });
+
+  test('faces and blinks start in a worker with a single download', async ({
+    page,
+  }) => {
+    const requests = [];
+    page.on('request', (request) => {
+      if (/^http.*face_mesh/.test(request.url())) requests.push(request.url());
+    });
+    await openPhoneCamera(page);
+    const faces = page.locator('#btnMobileFaceToggle');
+    const blinks = page.locator('#btnMobileBlinkToggle');
+    await faces.click();
+    await blinks.click();
+    const status = page.locator('#mobileDetectorStatus li');
+    await expect(status).toHaveCount(2, { timeout: 20_000 });
+    await expect(status.first()).toContainText('Caras');
+    await expect(status.last()).toContainText('Pestañeos');
+    await expect(faces).toHaveAttribute('aria-pressed', 'true');
+    await expect(blinks).toHaveAttribute('aria-pressed', 'true');
+    // The vendor class only reaches the page when the worker cannot run it.
+    expect(await page.evaluate(() => typeof window.FaceMesh)).toBe('undefined');
+    const models = requests.filter((url) => /\.(wasm|data)$/.test(url));
+    expect(models).toHaveLength(2);
+  });
+
+  test('the color row chooses what to follow', async ({ page }) => {
+    await installPaintedCamera(page, objectsScene);
+    await openPhoneCamera(page);
+    await page.locator('#btnMobileBlobToggle').click();
+    const status = page.locator('#mobileDetectorStatus li');
+    await expect(status).toHaveText('Color · buscando');
+    await page
+      .locator('#mobileColorRow')
+      .getByRole('button', { name: 'Usar color #ff2222' })
+      .click();
+    await expect(status).toHaveText('Color encontrado');
+
+    await page
+      .locator('#mobileColorRow')
+      .getByRole('button', { name: 'Usar color #00c853' })
+      .click();
+    await expect(status).toHaveText('Color · buscando');
+    await page.locator('#btnMobileColorPick').click();
+    const hint = page.locator('#mobilePickHint');
+    await expect(hint).toHaveText(
+      'Tocá en el video el color que querés seguir',
+    );
+    // The frame is cropped to fill the preview: scale by height from the center.
+    const box = await page.locator('#previewCanvas').boundingBox();
+    const scale = box.height / 480;
+    await page.locator('#previewCanvas').click({
+      position: { x: box.width / 2 + (360 - 320) * scale, y: 280 * scale },
+    });
+    await expect(hint).toContainText('Color seleccionado');
+    await expect(status).toHaveText('Color encontrado');
+  });
+
+  test('a camera closed by the phone is opened again', async ({ page }) => {
+    await openPhoneCamera(page);
+    const video = page.locator('#videoElement');
+    const trackId = () =>
+      video.evaluate((node) => {
+        const [track] = node.srcObject?.getVideoTracks() ?? [];
+        return track?.readyState === 'live' ? track.id : null;
+      });
+    const first = await trackId();
+    await video.evaluate((node) => {
+      const [track] = node.srcObject.getVideoTracks();
+      track.stop();
+      track.dispatchEvent(new Event('ended'));
+    });
+    await expect
+      .poll(async () => {
+        const current = await trackId();
+        return current !== null && current !== first;
+      })
+      .toBe(true);
+    await expect(page.locator('#previewPlaceholder')).toHaveClass(/hidden/);
+    await expect(page.locator('#btnMobileTakePhoto')).toBeEnabled();
+  });
+
+  test.describe('held sideways', () => {
+    // Wider than the 900px breakpoint, like most current phones.
+    test.use({ viewport: { width: 915, height: 412 } });
+
+    test('keeps the phone controls', async ({ page }) => {
+      await openPhoneCamera(page);
+      await expect(page.locator('#btnMobileFaceToggle')).toBeInViewport();
+      await expect(page.locator('#btnMobileRecord')).toBeInViewport();
+      await expect(page.locator('#btnToggleCamera')).toBeHidden();
+    });
   });
 
   test('a single camera offers no switch button', async ({ page }) => {

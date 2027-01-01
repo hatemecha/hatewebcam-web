@@ -162,8 +162,15 @@ interface PreferencesHost {
   mobileFxOpen: boolean;
 }
 
+/**
+ * Same query as the phone blocks of index.css. Most phones are wider than
+ * 900px when held sideways, so a short touch screen counts too.
+ */
+const MOBILE_VIEWPORT_QUERY =
+  '(max-width: 900px), (pointer: coarse) and (max-height: 520px)';
+
 export function isMobileViewport(): boolean {
-  return window.matchMedia('(max-width: 900px)').matches;
+  return window.matchMedia(MOBILE_VIEWPORT_QUERY).matches;
 }
 
 export function getCurrentPreviewQualityPreset(settings: ImageSettings) {

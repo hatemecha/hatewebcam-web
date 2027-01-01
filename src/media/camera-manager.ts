@@ -26,6 +26,8 @@ export class CameraManager {
   currentDeviceId: string | null = null;
   private running = false;
   lastError: unknown = null;
+  /** The running camera stopped on its own: unplugged, or taken by the OS. */
+  onLost: (() => void) | null = null;
   private request = 0;
 
   /**
@@ -201,6 +203,10 @@ export class CameraManager {
       this.currentDeviceId = deviceId || settings.deviceId || null;
       this.running = true;
       this.lastError = null;
+      // Not fired by our own track.stop().
+      track?.addEventListener?.('ended', () => {
+        if (this.stream === stream) this.onLost?.();
+      });
       return true;
     } catch (error) {
       if (request === this.request) this.releaseStream();
@@ -233,6 +239,18 @@ export class CameraManager {
       return this.start(this.videoElement, deviceId, opts);
     }
     return false;
+  }
+
+  /**
+   * Phones cut or pause the camera while the app is in the background or the
+   * screen is locked. Returns false when the stream is gone for good.
+   */
+  resume(): boolean {
+    const track = this.stream?.getVideoTracks()[0];
+    if (!this.videoElement || !track || track.readyState === 'ended')
+      return false;
+    if (this.videoElement.paused) void this.videoElement.play().catch(() => {});
+    return true;
   }
 
   isRunning() {

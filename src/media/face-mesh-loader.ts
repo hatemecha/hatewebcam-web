@@ -1,12 +1,37 @@
-import { isFaceMeshLoaded } from './effects/face-mesh-client.ts';
 import {
   MEDIAPIPE_CONSOLE_NOISE_PATTERNS,
   MEDIAPIPE_FACE_MESH_BASE_URL,
-  MEDIAPIPE_FACE_MESH_SRC,
 } from '../domain/constants.ts';
 
 let loading: Promise<void> | null = null;
 let filterInstalled = false;
+
+export function isFaceMeshLoaded(): boolean {
+  return (
+    typeof (globalThis as typeof globalThis & { FaceMesh?: unknown })
+      .FaceMesh === 'function'
+  );
+}
+
+// The vendor files stay in memory once downloaded. Mobile browsers often skip
+// the HTTP cache for files this large, and then the runtime would download
+// every one of them a second time to start.
+const assetUrls = new Map<string, string>();
+
+/** URL of a vendor file: the copy in memory, or the original. */
+export function faceMeshFileUrl(file: string): string {
+  return assetUrls.get(file) ?? `${MEDIAPIPE_FACE_MESH_BASE_URL}/${file}`;
+}
+
+export function faceMeshFileUrls(): Record<string, string> {
+  return Object.fromEntries(assetUrls);
+}
+
+/** Forget the files in memory; the next use downloads them again. */
+export function releaseFaceMeshAssets(): void {
+  for (const url of assetUrls.values()) URL.revokeObjectURL(url);
+  assetUrls.clear();
+}
 
 function filterConsoleNoise(): void {
   if (filterInstalled) return;
@@ -35,20 +60,13 @@ function filterConsoleNoise(): void {
   }
 }
 
+/** Load the vendor class into the page, for browsers that need it there. */
 export function ensureFaceMeshLoaded(): Promise<void> {
   filterConsoleNoise();
-  const environment = globalThis as typeof globalThis & {
-    HATEWEBCAM_MEDIAPIPE_FACE_MESH_BASE_URL?: string;
-  };
-  environment.HATEWEBCAM_MEDIAPIPE_FACE_MESH_BASE_URL =
-    MEDIAPIPE_FACE_MESH_BASE_URL;
   if (isFaceMeshLoaded()) return Promise.resolve();
   if (loading) return loading;
 
-  const existing = Array.from(document.scripts).find((script) =>
-    script.getAttribute('src')?.endsWith('/face_mesh.js'),
-  );
-  const script = existing ?? document.createElement('script');
+  const script = document.createElement('script');
   loading = new Promise<void>((resolve, reject) => {
     const listeners = new AbortController();
     const { signal } = listeners;
@@ -69,11 +87,9 @@ export function ensureFaceMeshLoaded(): Promise<void> {
       },
       { signal },
     );
-    if (!existing) {
-      script.src = MEDIAPIPE_FACE_MESH_SRC;
-      script.async = true;
-      document.head.appendChild(script);
-    }
+    script.src = faceMeshFileUrl('face_mesh.js');
+    script.async = true;
+    document.head.appendChild(script);
   }).catch((error: unknown) => {
     script.remove();
     loading = null;
@@ -144,22 +160,28 @@ function meshAssetFiles(): string[] {
 /** No bytes for this long means the link is dead, not slow. */
 export const MESH_DOWNLOAD_STALL_MS = 25_000;
 
-/**
- * Download the Face Mesh files into the HTTP cache, reporting 0..1 progress.
- * A phone on mobile data takes a while; this makes the wait visible, and
- * gives up when the connection stalls instead of waiting forever.
- */
-export async function fetchFaceMeshAssets(
-  onProgress?: (fraction: number) => void,
-  signal?: AbortSignal,
-): Promise<void> {
-  const files = meshAssetFiles();
+const MIME_TYPES: Readonly<Record<string, string>> = {
+  js: 'text/javascript',
+  wasm: 'application/wasm',
+};
+
+interface AssetDownload {
+  promise: Promise<void>;
+  progress: number;
+  readonly listeners: Set<(fraction: number) => void>;
+  readonly link: AbortController;
+  waiting: number;
+}
+let download: AssetDownload | null = null;
+
+function startDownload(files: readonly string[]): AssetDownload {
+  const missing = files.filter((file) => !assetUrls.has(file));
   const total = files.reduce((sum, file) => sum + (ASSET_BYTES[file] ?? 0), 0);
   const base = new URL(`${MEDIAPIPE_FACE_MESH_BASE_URL}/`, document.baseURI);
   const link = new AbortController();
-  const forward = () => link.abort(signal?.reason);
-  signal?.addEventListener('abort', forward, { once: true });
-  let received = 0;
+  let received = files
+    .filter((file) => assetUrls.has(file))
+    .reduce((sum, file) => sum + (ASSET_BYTES[file] ?? 0), 0);
   let stalled = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const watch = () => {
@@ -169,51 +191,109 @@ export async function fetchFaceMeshAssets(
       link.abort();
     }, MESH_DOWNLOAD_STALL_MS);
   };
+  const current: AssetDownload = {
+    promise: Promise.resolve(),
+    progress: 0,
+    listeners: new Set(),
+    link,
+    waiting: 0,
+  };
+  const report = (fraction: number) => {
+    current.progress = fraction;
+    for (const listener of current.listeners) listener(fraction);
+  };
   const count = (bytes: number) => {
     received += bytes;
     watch();
-    onProgress?.(Math.min(1, received / total));
+    report(Math.min(0.99, received / total));
+  };
+  const fetchFile = async (file: string) => {
+    const response = await fetch(new URL(file, base), { signal: link.signal });
+    if (!response.ok) throw new Error(`face_mesh_http_${response.status}`);
+    const chunks: BlobPart[] = [];
+    const reader = response.body?.getReader();
+    if (reader) {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        count(value.byteLength);
+      }
+    } else {
+      const buffer = await response.arrayBuffer();
+      chunks.push(buffer);
+      count(buffer.byteLength);
+    }
+    const type = MIME_TYPES[file.slice(file.lastIndexOf('.') + 1)];
+    assetUrls.set(file, URL.createObjectURL(new Blob(chunks, { type })));
   };
   watch();
-  try {
-    signal?.throwIfAborted();
-    await Promise.all(
-      files.map(async (file) => {
-        const response = await fetch(new URL(file, base), {
-          signal: link.signal,
-        });
-        if (!response.ok) throw new Error(`face_mesh_http_${response.status}`);
-        const reader = response.body?.getReader();
-        if (!reader) {
-          count((await response.arrayBuffer()).byteLength);
-          return;
-        }
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          count(value.byteLength);
-        }
-      }),
-    );
+  current.promise = Promise.all(missing.map(fetchFile))
+    .then(() => report(1))
+    .catch((error: unknown) => {
+      // Files that did finish are kept, so a retry only fetches the rest.
+      link.abort();
+      throw new Error(
+        stalled ? 'face_mesh_stalled' : 'face_mesh_download_failed',
+        { cause: error },
+      );
+    })
+    .finally(() => {
+      clearTimeout(timer);
+      if (download === current) download = null;
+    });
+  return current;
+}
+
+/**
+ * Download the Face Mesh files once, reporting 0..1 progress. A phone on
+ * mobile data takes a while; this makes the wait visible, and gives up when
+ * the connection stalls instead of waiting forever. Callers share one
+ * download; it only stops when all of them cancelled.
+ */
+export async function fetchFaceMeshAssets(
+  onProgress?: (fraction: number) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  signal?.throwIfAborted();
+  const files = meshAssetFiles();
+  if (files.every((file) => assetUrls.has(file))) {
     onProgress?.(1);
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    throw new Error(
-      stalled ? 'face_mesh_stalled' : 'face_mesh_download_failed',
-      { cause: error },
-    );
+    return;
+  }
+  const current = (download ??= startDownload(files));
+  current.waiting += 1;
+  if (onProgress) {
+    current.listeners.add(onProgress);
+    if (current.progress > 0) onProgress(current.progress);
+  }
+  let cancel: (() => void) | undefined;
+  try {
+    await Promise.race([
+      current.promise,
+      new Promise<never>((_, reject) => {
+        cancel = () => reject(signal?.reason as Error);
+        signal?.addEventListener('abort', cancel, { once: true });
+      }),
+    ]);
   } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener('abort', forward);
+    if (cancel) signal?.removeEventListener('abort', cancel);
+    if (onProgress) current.listeners.delete(onProgress);
+    current.waiting -= 1;
+    if (current.waiting === 0 && signal?.aborted) {
+      current.promise.catch(() => {});
+      if (download === current) download = null;
+      current.link.abort();
+    }
   }
 }
 
 /**
- * Pull the Face Mesh files into the HTTP cache in the background, so turning
- * on Caras or Pestañeos later only pays the WASM compile.
+ * Fetch the Face Mesh files in the background, so turning on Caras or
+ * Pestañeos later only pays the WASM compile.
  */
 export function warmFaceMeshAssets(): void {
-  if (warmed || isFaceMeshLoaded()) return;
+  if (warmed) return;
   const connection = (
     navigator as Navigator & { connection?: NetworkInformationLike }
   ).connection;

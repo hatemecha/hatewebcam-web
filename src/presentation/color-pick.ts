@@ -35,7 +35,7 @@ export class ColorPicker {
     this.target = target;
     this.host.canvas.classList.add('color-pick-mode');
     setColorPickFeedback(target, {
-      message: 'Hacé click en el video para elegir un color',
+      message: 'Tocá en el video el color que querés seguir',
       type: 'info',
     });
   }

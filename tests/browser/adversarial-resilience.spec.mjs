@@ -72,15 +72,14 @@ test.describe('adversarial browser state', () => {
 
   test('does not contact hosts outside the local preview server', async ({
     page,
+    baseURL,
   }) => {
     const externalRequests = [];
     page.on('request', (request) => {
       const url = new URL(request.url());
       // Blob URLs inherit their creator's origin, but have no hostname.
       // They do not make an external network request.
-      if (
-        !['http://127.0.0.1:4173', 'http://localhost:4173'].includes(url.origin)
-      ) {
+      if (url.origin !== new URL(baseURL).origin) {
         externalRequests.push(request.url());
       }
     });

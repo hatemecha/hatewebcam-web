@@ -14,7 +14,8 @@ export interface BlobWorkerRequest {
   seq: number;
   width: number;
   height: number;
-  buffer: ArrayBuffer;
+  /** RGBA pixels, or a frame the worker reads back itself. */
+  pixels: ArrayBuffer | ImageBitmap;
   hsvMin: number[];
   hsvMax: number[];
   detectionMode: BlobDetectionMode;
@@ -28,4 +29,6 @@ export interface BlobWorkerRequest {
 export interface BlobWorkerResponse {
   seq: number;
   blobs: DetectedBlob[];
+  /** This worker cannot read bitmaps; send pixels instead. */
+  needsPixels?: boolean;
 }

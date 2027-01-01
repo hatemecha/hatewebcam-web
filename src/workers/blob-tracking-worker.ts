@@ -138,12 +138,35 @@ function findBlobs(mask: Uint8Array, w: number, h: number): DetectedBlob[] {
   return blobs;
 }
 
+let frame: OffscreenCanvasRenderingContext2D | null = null;
+
+/**
+ * Reading pixels back waits for the GPU. Doing it here keeps that wait away
+ * from the preview. Null when this browser has no 2D canvas in workers.
+ */
+function readBitmap(bitmap: ImageBitmap, width: number, height: number) {
+  try {
+    frame ??= new OffscreenCanvas(width, height).getContext('2d', {
+      willReadFrequently: true,
+    });
+    if (!frame) return null;
+    if (frame.canvas.width !== width) frame.canvas.width = width;
+    if (frame.canvas.height !== height) frame.canvas.height = height;
+    frame.drawImage(bitmap, 0, 0, width, height);
+    return frame.getImageData(0, 0, width, height).data;
+  } catch {
+    return null;
+  } finally {
+    bitmap.close();
+  }
+}
+
 worker.onmessage = (event: MessageEvent<BlobWorkerRequest>) => {
   const {
     seq,
     width,
     height,
-    buffer,
+    pixels,
     hsvMin,
     hsvMax,
     detectionMode,
@@ -153,7 +176,18 @@ worker.onmessage = (event: MessageEvent<BlobWorkerRequest>) => {
     maxAreaScaled,
     maxObjects,
   } = event.data;
-  const data = new Uint8ClampedArray(buffer);
+  const data =
+    pixels instanceof ArrayBuffer
+      ? new Uint8ClampedArray(pixels)
+      : readBitmap(pixels, width, height);
+  if (!data) {
+    worker.postMessage({
+      seq,
+      blobs: [],
+      needsPixels: true,
+    } satisfies BlobWorkerResponse);
+    return;
+  }
   ensureBuffers(width, height);
   const hMin = hsvMin[0];
   const hMax = hsvMax[0];

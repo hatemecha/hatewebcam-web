@@ -44,7 +44,7 @@ import {
 } from '../../domain/constants.ts';
 import type { Detectors } from '../../media/detectors.ts';
 import type { EditorDom } from '../../presentation/dom.ts';
-import { ensureFaceMeshLoaded } from '../../media/face-mesh-loader.ts';
+import { fetchFaceMeshAssets } from '../../media/face-mesh-loader.ts';
 import { hideStatusLater, showStatus } from '../../presentation/feedback.ts';
 import { formatDurationDetailed } from '../../domain/media-format.ts';
 import type { WebcamPreferences } from '../webcam-preferences.ts';
@@ -305,7 +305,7 @@ export class EditorWorkspace {
       });
       if (type === 'face' || type === 'blink') {
         try {
-          await ensureFaceMeshLoaded();
+          await fetchFaceMeshAssets();
         } catch (err) {
           console.warn('Detector preload failed:', err);
         }

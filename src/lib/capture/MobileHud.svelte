@@ -13,6 +13,8 @@
   } from '../webcam/panel-state';
   import { webcamPanel } from '../webcam/panel-store';
   import { cameraSourceState } from '../webcam/camera-source-store';
+  import { colorPickFeedback } from '../webcam/color-pick-feedback';
+  import { detectorChips } from '../preview/chips-store';
   import { captureChrome } from './session-store';
   import type { MobileHudAdapter } from './types';
   import type { DetectorKind } from '../webcam/types';
@@ -130,6 +132,18 @@
   );
   const showFaceRow = $derived(showFxStrip && panel.detectors.face);
   const showColorRow = $derived(showFxStrip && panel.detectors.blob);
+  const targetColor = $derived(panel.detectorOptions.blob?.targetColor ?? '');
+  const pickHint = $derived($colorPickFeedback.quick);
+  // What each running detector sees right now. Without it there is no way to
+  // tell "nothing found" from "not working".
+  const running = $derived(
+    detectors.filter(
+      ({ kind }) =>
+        panel.detectors[kind] &&
+        !busy[kind] &&
+        $detectorChips[kind].state !== 'off',
+    ),
+  );
 
   function checkedValue(event: Event): boolean {
     return (event.currentTarget as HTMLInputElement).checked;
@@ -213,14 +227,14 @@
           ),
         },
       ]}
-      style:--swatch-color={color}
+      style:--swatch-color={color || null}
       title={m('Personalizado')}
     >
       <span class="visually-hidden">{m('Personalizado')}</span>
       <input
         type="color"
         id={inputId}
-        value={color}
+        value={color || '#00c853'}
         {disabled}
         oninput={(event) => choose(inputValue(event))}
       />
@@ -316,10 +330,34 @@
     </div>
   {/if}
 
+  {#if showFxStrip && running.length > 0}
+    <ul
+      class="m-status"
+      id="mobileDetectorStatus"
+      aria-label={m('Estado de detectores')}
+    >
+      {#each running as detector (detector.kind)}
+        <li data-state={$detectorChips[detector.kind].state}>
+          {$detectorChips[detector.kind].text}
+        </li>
+      {/each}
+    </ul>
+  {/if}
+
   <div class={['m-fx', { hidden: !showFxStrip }]} id="mobileFxStrip">
     {#if toast}
       <div class="m-toast" id="mobileToast" role="alert">
         {t(toast.key, toast.values)}
+      </div>
+    {/if}
+    {#if pickHint}
+      <div
+        class="m-toast m-hint"
+        id="mobilePickHint"
+        data-type={pickHint.type}
+        role="status"
+      >
+        {t(pickHint.message)}
       </div>
     {/if}
     {#if showFaceRow}
@@ -347,19 +385,19 @@
       <div class="m-context m-context-color" id="mobileColorRow">
         <button
           type="button"
-          class="m-context-btn"
+          class={['m-context-btn', { 'is-active': pickHint?.type === 'info' }]}
           id="btnMobileColorPick"
-          aria-label={m('Elegir color')}
+          aria-label={m('Elegir color en el video')}
           disabled={!chrome.blobEnabled || chrome.lockDetectors}
           onclick={() => adapter.pickColor()}
         >
           <i class="fa-solid fa-eyedropper" aria-hidden="true"></i>
         </button>
         {@render swatches(
-          panel.blobColor,
-          'Paleta de objetos',
-          'inpMobileBlobColor',
-          (color) => adapter.setBlobColor(color),
+          targetColor,
+          'Color a seguir',
+          'inpMobileTargetColor',
+          (color) => adapter.setTargetColor(color),
           !chrome.blobEnabled || chrome.lockDetectors,
         )}
       </div>
@@ -489,6 +527,20 @@
           onblur={(event) => adapter.commitFaceLabel(inputValue(event))}
         />
       {/if}
+    </section>
+
+    <section class="m-sheet-group" aria-labelledby="mobileColorTitle">
+      <div class="m-sheet-title">
+        <h3 id="mobileColorTitle">{m('Color')}</h3>
+      </div>
+      <span class="m-field-caption">{m('Color del recuadro')}</span>
+      {@render swatches(
+        panel.blobColor,
+        'Paleta de objetos',
+        'inpMobileBlobColor',
+        (color) => adapter.setBlobColor(color),
+        false,
+      )}
     </section>
 
     <section class="m-sheet-group" aria-labelledby="mobileCaptureTitle">

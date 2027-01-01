@@ -11,6 +11,9 @@ interface TrackedBlob extends DetectedBlob {
   lastSeen: number;
 }
 
+/** Below this saturation or brightness the hue of a pixel is noise. */
+const NEUTRAL_LIMIT = 45;
+
 /**
  * BlobTracking — Canvas-based HSV color detection
  * Optimized for lower CPU usage and more stable detections.
@@ -76,6 +79,11 @@ export class BlobTracking {
   _workerBusy = false;
   _workerSeq = 0;
   _workerDispatchTs = 0;
+  /** GPU-side copy of the frame, handed to the worker without reading it. */
+  private _frameCtx: CanvasRenderingContext2D | null = null;
+  private _sendsBitmaps =
+    typeof OffscreenCanvas !== 'undefined' &&
+    typeof createImageBitmap === 'function';
 
   getName() {
     return 'Detector de Objetos';
@@ -161,7 +169,6 @@ export class BlobTracking {
 
   _stabilizeBlobs(blobs: DetectedBlob[], now = performance.now()) {
     const usedPrevious = new Set();
-    const keep = this.detectionSmoothing;
     const next = blobs.map((blob) => {
       let bestIndex = -1;
       let bestDistance = Infinity;
@@ -191,6 +198,10 @@ export class BlobTracking {
 
       usedPrevious.add(bestIndex);
       const previous = this._trackedBlobs[bestIndex];
+      // Smooth a still object, follow a moving one.
+      const size = Math.max(blob.width, blob.height, 1);
+      const keep =
+        this.detectionSmoothing * Math.max(0, 1 - bestDistance / size);
       const smooth = (key: keyof DetectedBlob) =>
         previous[key] * keep + blob[key] * (1 - keep);
       return {
@@ -234,6 +245,10 @@ export class BlobTracking {
           );
           this._workerDispatchTs = 0;
         }
+        if (event.data?.needsPixels) {
+          this._sendsBitmaps = false;
+          return;
+        }
         if (event.data?.seq !== this._workerSeq) return;
         this._stabilizeBlobs(event.data.blobs || []);
       };
@@ -246,13 +261,44 @@ export class BlobTracking {
     }
   }
 
+  /** Copy the frame on the GPU and let the worker read it. */
+  private _postFrame(
+    canvas: HTMLCanvasElement,
+    sw: number,
+    sh: number,
+    scale: number,
+  ): boolean {
+    if (!this._sendsBitmaps || !this._worker || this._workerBusy) return false;
+    this._frameCtx ??= document.createElement('canvas').getContext('2d');
+    const ctx = this._frameCtx;
+    if (!ctx) return false;
+    if (ctx.canvas.width !== sw) ctx.canvas.width = sw;
+    if (ctx.canvas.height !== sh) ctx.canvas.height = sh;
+    ctx.drawImage(canvas, 0, 0, sw, sh);
+    const worker = this._worker;
+    this._workerBusy = true;
+    createImageBitmap(ctx.canvas).then(
+      (bitmap) => {
+        this._workerBusy = false;
+        if (this._worker !== worker) bitmap.close();
+        else this._postWorkerAnalysis(bitmap, sw, sh, scale);
+      },
+      () => {
+        this._workerBusy = false;
+        this._sendsBitmaps = false;
+      },
+    );
+    return true;
+  }
+
   _postWorkerAnalysis(
-    imageData: ImageData,
+    source: ImageData | ImageBitmap,
     sw: number,
     sh: number,
     scale: number,
   ) {
     if (!this._worker || this._workerBusy) return false;
+    const pixels = 'data' in source ? source.data.buffer : source;
     this._workerBusy = true;
     this._workerSeq += 1;
     this._workerDispatchTs = perfDev.mark();
@@ -264,7 +310,7 @@ export class BlobTracking {
           seq: this._workerSeq,
           width: sw,
           height: sh,
-          buffer: imageData.data.buffer,
+          pixels,
           hsvMin: this.hsvMin,
           hsvMax: this.hsvMax,
           detectionMode: this.detectionMode,
@@ -274,7 +320,7 @@ export class BlobTracking {
           maxAreaScaled: this.maxArea * areaScale,
           maxObjects: this.maxObjects,
         } satisfies BlobWorkerRequest,
-        [imageData.data.buffer],
+        [pixels],
       );
       return true;
     } catch {
@@ -421,11 +467,13 @@ export class BlobTracking {
       this._lastProcessTs = now;
       this._ensureBuffers(sw, sh);
 
-      // Downscaled frame read to reduce per-pixel workload
-      this._tempCtx.drawImage(canvas, 0, 0, sw, sh);
-      const imageData = this._tempCtx.getImageData(0, 0, sw, sh);
-      if (!useWorker || !this._postWorkerAnalysis(imageData, sw, sh, scale)) {
-        this._analyzeImageData(imageData, sw, sh, scale, now);
+      if (!useWorker || !this._postFrame(canvas, sw, sh, scale)) {
+        // Downscaled frame read to reduce per-pixel workload
+        this._tempCtx.drawImage(canvas, 0, 0, sw, sh);
+        const imageData = this._tempCtx.getImageData(0, 0, sw, sh);
+        if (!useWorker || !this._postWorkerAnalysis(imageData, sw, sh, scale)) {
+          this._analyzeImageData(imageData, sw, sh, scale, now);
+        }
       }
     }
 
@@ -645,21 +693,27 @@ export class BlobTracking {
     const [h, s, v] = this.rgbToHsv(channels[0], channels[1], channels[2]);
     const tol = this._tolerance;
 
-    let hMin = h - tol;
-    let hMax = h + tol;
-    if (hMin < 0) hMin += 180;
-    if (hMax > 180) hMax -= 180;
-
-    this.hsvMin = [
-      Math.round(hMin),
-      Math.max(0, s - tol * 2),
-      Math.max(0, v - tol * 2),
-    ];
-    this.hsvMax = [
-      Math.round(hMax),
-      Math.min(255, s + tol * 2),
-      Math.min(255, v + tol * 2),
-    ];
+    if (s < NEUTRAL_LIMIT || v < NEUTRAL_LIMIT) {
+      // Whites, greys and blacks have no usable hue: match by brightness.
+      this.hsvMin = [0, 0, Math.max(0, v - tol * 2)];
+      this.hsvMax = [
+        180,
+        Math.max(NEUTRAL_LIMIT, s + tol),
+        Math.min(255, v + tol * 2),
+      ];
+    } else {
+      // Light and shadow move brightness a lot, saturation some and hue very
+      // little, so the window is narrow in hue and wide in brightness.
+      const hueTolerance = Math.round(tol * 0.35);
+      const low = h - hueTolerance;
+      const high = h + hueTolerance;
+      this.hsvMin = [
+        low < 0 ? low + 180 : low,
+        Math.max(40, s - tol * 2),
+        Math.max(35, v - tol * 4),
+      ];
+      this.hsvMax = [high > 180 ? high - 180 : high, 255, 255];
+    }
     this.detectionMode = 'manual';
   }
 
@@ -673,7 +727,21 @@ export class BlobTracking {
       parseInt(match[2], 16),
       parseInt(match[3], 16),
     );
+    // A swatch names a pure color; real objects of that color are duller.
+    if (this.hsvMax[2] === 255 && this.hsvMax[1] === 255) {
+      this.hsvMin[1] = Math.min(this.hsvMin[1], 130);
+      this.hsvMin[2] = Math.min(this.hsvMin[2], 70);
+    }
     return true;
+  }
+
+  /** Still on the initial range, which accepts any saturated color. */
+  get matchesAnyColor(): boolean {
+    return (
+      this.detectionMode === 'manual' &&
+      this.hsvMin.join() === '0,50,50' &&
+      this.hsvMax.join() === '180,255,255'
+    );
   }
 
   getConfig() {

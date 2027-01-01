@@ -42,10 +42,13 @@ export function bindWebcamEvents(host: WebcamEventHost) {
       if (host.editor?.exportSession.active || !host.isRunning) return;
       if (!host.isPageVisible) {
         renderer.cancelRenderLoop();
-      } else if (!renderer.hasPendingFrame) {
+        return;
+      }
+      if (!renderer.hasPendingFrame) {
         renderer.resetCadence();
         renderer.scheduleRenderLoop();
       }
+      void camera.recover();
     },
     { signal },
   );

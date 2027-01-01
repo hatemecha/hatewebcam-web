@@ -17,6 +17,9 @@ export interface MobileHudAdapter extends CaptureBarAdapter {
   setShutterSound(checked: boolean): void;
   toggleDetector(type: DetectorKind, checked: boolean): void;
   pickColor(): void;
+  /** Color to follow in the picture. */
+  setTargetColor(color: string): void;
+  /** Color of the boxes drawn around the objects. */
   setBlobColor(color: string): void;
   setFaceColor(color: string): void;
   setFaceVisual(kind: FaceVisualKind, checked: boolean): void;

@@ -553,8 +553,8 @@ export const englishMessages = {
   'Captura descartada': 'Capture discarded',
   'Primero activá "Detectar objetos por color"':
     'Enable "Detect objects by color" first',
-  'Hacé click en el video para elegir un color':
-    'Click the video to pick a color',
+  'Tocá en el video el color que querés seguir':
+    'Tap the color you want to follow in the video',
   'Color seleccionado. Ya podés mover el objeto.':
     'Color selected. You can move the object now.',
   'Color encontrado': 'Color found',
